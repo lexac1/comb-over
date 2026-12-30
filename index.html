@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Comb Over</title>
-<meta name="build" content="d5ae0c306277">
+<meta name="build" content="45e59c8768ac">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffb300">
+<meta name="theme-color" content="#a9742b">
 <meta name="description" content="A relaxing bee puzzle. No ads, nothing to buy.">
 <link rel="icon" href="tab.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -13,16 +13,16 @@
 <meta property="og:image" content="https://lexac1.github.io/comb-over/icon-512.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <style>
-:root{--bg:#ffb300;--tray:#ff7f00;--card:#ffffff;--lip:#c97400;--ink:#2e1405;--sub:#7a3b00;--key:#ffd400;--keylip:#d19a00;--slot:#e08900;--board:#0a4bff;--boardlip:#0630a8;--hole:#0a1445;--tie:#2a1a3a;--well:#ffcb2e;--edge:none;--go:#008f35;--golip:#005e23;--pick:#0a4bff;--picklip:#0630a8;--red:#f5141d;color-scheme:light}
-:root[data-look=dusk]{--bg:#2408a0;--tray:#3a12c8;--card:#4c1fe0;--lip:#150463;--ink:#ffffff;--sub:#e0d6ff;--key:#6a3dff;--keylip:#2f0fa0;--slot:#17056e;--board:#ff8a00;--boardlip:#a85000;--hole:#120546;--tie:#ff8a00;--well:#1c0880;--pick:#ffd400;--picklip:#b88a00;color-scheme:dark}
-:root[data-look=orchard]{--bg:#a4e61e;--tray:#6fc400;--card:#ffffff;--lip:#5f9a00;--ink:#10300a;--sub:#2f5a00;--key:#c8f53c;--keylip:#8dbb14;--slot:#7cbf0c;--board:#f5141d;--boardlip:#a10a12;--hole:#420812;--tie:#ff8a00;--well:#b9ee34}
+:root{--bg:#a9742b;--tray:#7f5319;--win:#ffb300;--on:#ffffff;--card:#ffffff;--lip:#5f3c0e;--ink:#2e1405;--sub:#7a3b00;--key:#ffd400;--keylip:#d19a00;--slot:#875a1c;--board:#0a4bff;--boardlip:#0630a8;--hole:#0a1445;--tie:#ff8a00;--well:#ffcb2e;--edge:none;--go:#008f35;--golip:#005e23;--pick:#0a4bff;--picklip:#0630a8;--red:#f5141d;color-scheme:light}
+:root[data-look=dusk]{--bg:#1f1857;--tray:#2d2472;--win:#2408a0;--card:#43369c;--lip:#100b38;--ink:#ffffff;--sub:#e0d6ff;--key:#6a3dff;--keylip:#2f0fa0;--slot:#130e42;--board:#ff8a00;--boardlip:#a85000;--hole:#120546;--well:#1a1350;--pick:#ffd400;--picklip:#b88a00;color-scheme:dark}
+:root[data-look=orchard]{--bg:#5d8a35;--tray:#42681f;--win:#a4e61e;--lip:#2f4d12;--ink:#10300a;--sub:#2f5a00;--key:#c8f53c;--keylip:#8dbb14;--slot:#4a7326;--board:#f5141d;--boardlip:#a10a12;--hole:#420812;--well:#b9ee34}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Fredoka,ui-rounded,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 header,footer{width:100%;max-width:560px;margin:auto;display:flex;align-items:center;z-index:2}
 header{gap:12px;padding:12px 16px 9px}
 /* The tray runs edge to edge under the tool keys. */
-footer{padding:12px 14px 10px;margin-top:-1px;background:var(--tray);box-shadow:0 0 0 100vmax var(--tray);clip-path:inset(0 -100vmax)}
+footer{padding:12px 10px 10px;gap:4px;margin-top:-1px;background:var(--tray);box-shadow:0 0 0 100vmax var(--tray);clip-path:inset(0 -100vmax)}
 button{font:inherit;font-weight:600;color:var(--ink);background:var(--key);border:0;border-radius:16px;min-height:46px;padding:6px 14px;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 0 var(--keylip);margin-bottom:4px}
 button:focus-visible{outline:3px solid var(--pick);outline-offset:3px}
 button:active:not(:disabled){transform:translateY(4px);box-shadow:none}
@@ -38,14 +38,17 @@ header>*{height:44px;background:var(--card);border-radius:22px;box-shadow:0 5px 
 #bar{position:absolute;inset:0 auto 0 0;width:0;background:#12cf5a;border-radius:12px;transition:width .35s cubic-bezier(.2,1.3,.4,1)}#track.over #bar{background:#ff7f00}#mv{position:relative;color:var(--ink)}:root[data-look=dusk] #bar{background:#009a3a}:root[data-look=dusk] #track.over #bar{background:#a56a08}
 #lives{padding:0 16px 0 13px;gap:7px;font-size:19px;font-weight:700}#lives .i{color:var(--red)}
 .pop{animation:pop .4s cubic-bezier(.2,1.8,.4,1)}@keyframes pop{0%{scale:1}35%{scale:1.28}}
-footer button{flex:1;background:none;box-shadow:none;padding:0;margin:0;font-size:14px;line-height:1.2;display:grid;justify-items:center;gap:9px;border-radius:19px}
+footer button{flex:5 1 0;background:none;box-shadow:none;padding:0;margin:0;color:var(--on);font-size:13px;line-height:1.15;display:grid;justify-items:center;gap:9px;border-radius:19px;white-space:nowrap}
 footer button:active:not(:disabled){transform:none}
-footer b{width:min(64px,100% - 14px);height:50px;border-radius:18px;display:grid;place-items:center;position:relative;background:var(--f);box-shadow:0 5px 0 var(--d);color:var(--t);transition:transform .12s cubic-bezier(.2,2.2,.4,1),box-shadow .12s}
+footer b{width:min(60px,100% - 4px);height:50px;border-radius:18px;display:grid;place-items:center;position:relative;background:var(--f);box-shadow:0 5px 0 var(--d);color:var(--t,#fff);transition:transform .12s cubic-bezier(.2,2.2,.4,1),box-shadow .12s}
 footer b .i{width:30px;height:30px}
-footer button:disabled{opacity:1}footer button:disabled b{background:var(--slot);box-shadow:0 5px 0 var(--slot);color:var(--ink)}footer button:disabled .i{opacity:.4}
 footer button:active:not(:disabled) b{transform:translateY(5px);box-shadow:0 0 0 var(--d)}
-#undo{--f:#0a4bff;--d:#052c9c;--t:#fff}#hint{--f:#ffd400;--d:#b88a00;--t:#2e1405}#items{--f:#f5141d;--d:#990a10;--t:#fff}#again{--f:#a23bff;--d:#6414ad;--t:#fff}:root[data-look=dusk] #undo{--f:#2f7dff}
-#count{position:absolute;right:-9px;top:-8px;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:var(--red);color:#fff;font-size:14px;line-height:21px;border:2.5px solid var(--tray);text-align:center;font-weight:700}
+/* Undo and Hint are free and quieter; the four power-ups carry the colour. */
+#undo,#hint{flex-grow:4;--f:var(--card);--d:var(--lip);--t:var(--ink)}#undo b,#hint b{width:min(46px,100% - 4px)}#undo .i,#hint .i{width:26px;height:26px}#hint{margin-right:6px}
+#k-hook{--f:#ff7f00;--d:#a34d00}#k-clear{--f:#a23bff;--d:#6414ad}#k-swap{--f:#0a4bff;--d:#052c9c}#k-fast{--f:#f5141d;--d:#990a10}:root[data-look=dusk] #k-swap{--f:#2f7dff}
+footer button:disabled{opacity:1}footer button:disabled .i,footer .none .i{opacity:.45}footer button:disabled b,footer .none b{background:var(--slot);box-shadow:0 5px 0 var(--slot);color:var(--on)}
+footer button[aria-pressed=true]{background:none;color:var(--on)!important;box-shadow:none}footer button[aria-pressed=true] b{transform:translateY(5px);box-shadow:0 0 0 3px var(--on)}
+.count{position:absolute;right:-6px;top:-8px;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:#fff;color:#2e1405;font-size:14px;line-height:21px;border:2.5px solid var(--tray);text-align:center;font-weight:700}
 main{position:relative}
 /* A lost picture dims the bars along with the board. */
 main::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:0 0 0 100vmax #2b122673}body[data-end=lose] main{z-index:3}body[data-end=lose] main::after{opacity:1;transition:opacity .68s linear}
@@ -77,7 +80,7 @@ dialog p{margin:0 0 16px;text-wrap:pretty}
 #album button{height:auto;padding:6px 6px 4px;font-size:14px;line-height:1.3;border-radius:16px}#album canvas{width:100%;display:block;border-radius:10px}#album .i{width:13px;height:13px;display:inline-block;color:#ff7f00;vertical-align:-1px}
 summary{min-height:46px;display:grid;place-items:center;cursor:pointer;margin-top:16px;font-weight:600;text-decoration:underline;text-underline-offset:3px}details p{text-align:left}
 /* The win screen fills the phone: a framed picture, stars, points and what was earned. */
-#win{position:fixed;left:0;top:0;margin:0;width:100vw;height:100vh;width:100dvw;height:100dvh;max-width:none;max-height:none;border-radius:0;box-shadow:none;padding:0;background:var(--bg);overflow:hidden;container-type:size}
+#win{position:fixed;left:0;top:0;margin:0;width:100vw;height:100vh;width:100dvw;height:100dvh;max-width:none;max-height:none;border-radius:0;box-shadow:none;padding:0;background:var(--win);overflow:hidden;container-type:size}
 #win::backdrop{background:none}
 #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sheet>*{flex:none}.sheet{position:relative;height:100%;width:min(100%,430px);margin:auto;padding:3cqh 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.8cqh}
@@ -116,33 +119,32 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 19V5.5M4 9.5l4-4 4 4M16 5v13.5M12.5 14.5l3.5 4 4-4"/></symbol>
 <symbol id="i-hook" viewBox="0 0 24 24"><path d="M12 3v8.5a4.5 4.5 0 1 1-4.5 4.5M17.5 5.5h4M19.5 3.5v4"/></symbol>
 <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M12 2.4a7 7 0 0 0-4.3 12.5c.8.7 1.2 1.4 1.2 2.4h6.2c0-1 .4-1.7 1.2-2.4A7 7 0 0 0 12 2.4zM9.4 18.7h5.2v.8a2.6 2.6 0 0 1-5.2 0z"/></symbol>
-<symbol id="i-bag" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 8.2V7a4 4 0 0 1 8 0v1.2h2.3c.8 0 1.4.6 1.5 1.3l.9 9.4c.1 1.1-.7 2-1.8 2H5.1c-1.1 0-1.9-.9-1.8-2l.9-9.4c.1-.7.7-1.3 1.5-1.3zm1.9 0h4.2V7a2.1 2.1 0 0 0-4.2 0z"/></symbol>
 <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.6C5.6 16.2 2.8 12.6 2.8 8.9c0-3 2.2-5 4.8-5 1.8 0 3.4 1 4.4 2.7 1-1.7 2.6-2.7 4.4-2.7 2.6 0 4.8 2 4.8 5 0 3.7-2.8 7.3-9.2 11.7z"/></symbol>
 <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14 2.5 4.5 13.6h6L9.5 21.5 19.5 10h-6.3z"/></symbol>
-<symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 7.5l4.7 3.6L12 4.5l4.3 6.6L21 7.5l-1.9 11.3H4.9z"/></symbol>
+<symbol id="i-clear" viewBox="0 0 24 24"><path d="m12 6.8 4.5 2.6v5.2L12 17.2l-4.500-2.600V9.400z"/><path fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" d="M12 1.800v1.800M12 20.400v1.800M3.200 6.900l1.500.9M19.300 16.200l1.500.9M3.200 17.100l1.500-.9M19.300 7.800l1.500-.9"/></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path stroke-width="3" stroke-linejoin="round" stroke="currentColor" d="m12 4 2.5 5.2 5.7.8-4.2 4 1.1 5.7-5.1-2.8-5.1 2.8L8 14l-4.2-4 5.7-.8z"/></symbol>
 </defs></svg>
 <header><button id="menu" aria-label="Pause and menu"><svg class="i l"><use href="#i-pause"/></svg></button><div id="lv"><span id="ln"></span><div id="track"><div id="bar"></div><span id="mv"></span></div></div><div id="lives" role="img"><svg class="i"><use href="#i-heart"/></svg><span id="ls"></span></div></header>
 <main><canvas id="c" aria-hidden="true"></canvas><div id="taps"></div><div id="say" role="status"></div></main>
-<footer><button id="undo"><b><svg class="i l"><use href="#i-undo"/></svg></b>Undo</button><button id="hint"><b><svg class="i"><use href="#i-bulb"/></svg></b>Hint</button><button id="items"><b><svg class="i"><use href="#i-bag"/></svg><span id="count"></span></b>Items</button><button id="again"><b><svg class="i l"><use href="#i-again"/></svg></b>Restart</button></footer>
+<footer><button id="undo"><b><svg class="i l"><use href="#i-undo"/></svg></b>Undo</button><button id="hint"><b><svg class="i"><use href="#i-bulb"/></svg></b>Hint</button><button id="k-hook"><b><svg class="i l"><use href="#i-hook"/></svg><span class="count"></span></b>Hook</button><button id="k-clear"><b><svg class="i"><use href="#i-clear"/></svg><span class="count"></span></b>Colour</button><button id="k-swap"><b><svg class="i l"><use href="#i-swap"/></svg><span class="count"></span></b>Swap</button><button id="k-fast"><b><svg class="i"><use href="#i-bolt"/></svg><span class="count"></span></b>Fast</button></footer>
 <dialog id="win"><div class="sheet"><div class="frame"><canvas id="winpic" width="720" height="650"></canvas><h2 id="wt" tabindex="-1" autofocus></h2></div><div id="stars" role="img"></div><div id="pts"></div><p id="wp"></p><div id="wg"></div><button id="next" class="go">Next level<svg class="i l"><use href="#i-next"/></svg></button></div><canvas id="fx" aria-hidden="true"></canvas></dialog>
 <dialog id="lose"><div class="big"><svg class="i"><use href="#i-heart"/></svg></div><h2 tabindex="-1" autofocus>The hooks are blocked</h2><p>The hives on them have nothing left within reach, and no other hive can leave.</p><p id="lp"></p><button id="lundo" class="go">Undo one move</button><div class="row" style="margin-top:16px"><button id="lagain">Restart</button><button id="lalbum">Finished pictures</button></div></dialog>
-<dialog id="bag"><h2 id="bt" tabindex="-1" autofocus></h2><p id="bp"></p><div id="kit"></div><button id="bshut" class="go">Close</button></dialog>
+<dialog id="bag"><h2 id="bt" tabindex="-1" autofocus>The hooks are blocked</h2><p>One of these could still save it. Close this and it costs a life.</p><div id="kit"></div><button id="bshut" class="go">Close</button></dialog>
 <dialog id="opts"><button id="x" aria-label="Close the menu"><svg class="i l"><use href="#i-close"/></svg></button><h1 tabindex="-1" autofocus>Comb Over</h1>
 <div id="tally"></div>
 <div class="lab">Difficulty</div><div class="row" id="bases"></div>
 <div class="lab">Levels</div><form class="row" id="jump"><label for="num">Go to level</label><input id="num" type="number" inputmode="numeric" min="1" max="9999"><button>Go</button></form>
-<div class="row"><button id="mix"></button><button id="skip"></button></div><p id="later" role="status"></p>
+<div class="row"><button id="again">Restart level</button></div><div class="row"><button id="mix"></button><button id="skip"></button></div><p id="later" role="status"></p>
 <div class="lab">Look</div><div class="row" id="looks"></div>
 <div class="row"><button id="snd"></button><button id="mk"></button></div>
 <div class="lab" id="al">Finished pictures</div><div id="album"></div>
 <details><summary>How to play</summary><p>Tap a hive to hang it on a free hook. Its bees gather cells of its colour that they can reach. A full hive flies off; one that is still waiting blocks its hook. Two hives joined by a vine, with the same blossom on each, leave together, so both must be at the front and they need two free hooks.</p><p>Tap a colour in the picture to count it. Ringed cells are within reach now.</p>
-<p>Every level can be won. Stars are for not wasting moves: undone taps and power-ups count, and a hint costs a star. Three stars earn a fast flight.</p><p>Getting stuck costs a life and ends your streak. Every third win earns a life, and one comes back every 20 minutes. Three wins in a row earn a power-up; ten earn a Queen bee and 1,000 points.</p></details>
+<p>Every level can be won. Stars are for not wasting moves: undone taps and power-ups count, and a hint costs a star. Three stars earn a fast flight.</p><p>Getting stuck costs a life and ends your streak. Every third win earns a life, and one comes back every 20 minutes. Three wins in a row earn an extra hook or a swap; ten earn a Clear colour and 1,000 points.</p><p>Extra hook adds a hook. Clear colour takes one colour out of the picture and the stacks. Swap row trades every front hive with the one behind it.</p></details>
 <div class="row"><button id="shut" class="go">Keep playing</button></div></dialog>
 <script src="pictures.js?v=f1dc70ba"></script>
 <script src="invent.js?v=1a624f99"></script>
 <script src="deals.js?v=05a4c130"></script>
-<script src="rules.js?v=5c9f52ed"></script>
-<script src="art.js?v=1fb5e403"></script>
-<script src="game.js?v=6d5c900a"></script>
+<script src="rules.js?v=8c89ed06"></script>
+<script src="art.js?v=7f9400c8"></script>
+<script src="game.js?v=2a26b127"></script>
 </body></html>

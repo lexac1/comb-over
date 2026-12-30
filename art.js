@@ -5,8 +5,9 @@ const ART = (() => {
   const dark = (c, t) => mix(c, '#2b1226', t), pale = (c, t) => mix(c, '#ffffff', t), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ramp = (t, a, b) => clamp((t - a) / (b - a));
   const smooth = t => t * t * (3 - 2 * t), back = (t, k = 1.9) => { t = clamp(t) - 1; return 1 + t * t * ((k + 1) * t + k); };
   /* Colours by number: face, lower edge, band, hole in the hive, writing. */
-  let skin = [];
-  const dye = (pal, light) => { skin = KEYS.map(n => { const f = pal[n]; return { face: f, lip: dark(f, .36), rim: dark(f, .2), band: dark(f, .13), door: dark(f, .7), ink: light.includes(n) ? dark(f, .8) : '#ffffff' }; }); };
+  let skin = [], soft = [];
+  /* soft: the same colours faded toward the ground, for hives that are not next. */
+  const dye = (pal, light, ground) => { soft = (skin = KEYS.map(n => { const f = pal[n]; return { face: f, lip: dark(f, .36), rim: dark(f, .2), band: dark(f, .13), door: dark(f, .7), ink: light.includes(n) ? dark(f, .8) : '#ffffff' }; })).map(c => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, mix(v, ground, k === 'ink' ? .12 : .24)]))); };
   /* A hexagon with softened corners, kept as a path because the comb draws hundreds. */
   const kept = new Map();
   function hexPath(r) {
@@ -34,7 +35,7 @@ const ART = (() => {
   /* The hive: whole when it is at the front or on a hook, low when it waits further back. o: low, marks, flip (mark on the right), squash (0 to 1), turn. */
   const TALL = [[-29, 13, 15], [-19, 21, 17], [-6, 28, 18], [7, 25, 17]], LOW = [[-12, 22, 14], [-2, 26, 15]];
   function hive(g, x, y, s, k, label, o = {}) {
-    const c = skin[k], bands = o.low ? LOW : TALL, shape = d => { g.beginPath(); for (const [t, w, h] of bands) g.roundRect(-w, t + d, w * 2, h, h / 2); };
+    const c = (o.low ? soft : skin)[k], bands = o.low ? LOW : TALL, shape = d => { g.beginPath(); for (const [t, w, h] of bands) g.roundRect(-w, t + d, w * 2, h, h / 2); };
     g.save(); g.translate(x, y); if (o.turn) g.rotate(o.turn); g.scale(s, s); if (o.squash) { g.translate(0, 26); g.scale(1 + o.squash * .5, 1 - o.squash); g.translate(0, -26); }
     shape(4.5); g.fillStyle = c.lip; g.fill(); shape(0); g.fillStyle = c.face; g.fill();
     g.save(); g.clip(); for (const [t, w, h] of bands) box(g, -w, t + h - 4.4, w * 2, 6, 3, c.band); g.restore();

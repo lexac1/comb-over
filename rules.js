@@ -76,7 +76,7 @@ function fresh(k, hooks, cols) {
 }
 const copy = s => ({ k: s.k.slice(), open: s.open.slice(), heap: s.heap.map(h => h.slice()), hooks: s.hooks.map(h => h && { ...h }), cols: s.cols.slice(), left: s.left, z: s.z, y: s.y });
 
-/* A cell comes into reach. If the Queen already emptied it, everything behind it does too. */
+/* A cell comes into reach. If a power-up already emptied it, everything behind it does too. */
 function reach(s, v) { if (s.open[v]) return; s.open[v] = 1; if (s.k[v] < 0) for (const w of CELLS[v].in) reach(s, w); else push(s.heap[s.k[v]], RANK[v]); }
 /* Each hook in turn sends one bee for one cell, until nothing more is in reach. */
 function settle(s, log) {
@@ -101,22 +101,33 @@ const can = (s, i) => s.cols[i].length > 0 && (s.cols[i][0].l ? mate(s, i) >= 0 
 const legal = s => [0, 1, 2, 3].filter(i => can(s, i));
 function hang(s, group, log) { for (const o of group) { const h = s.hooks.indexOf(null); s.hooks[h] = { k: o.k, n: o.n }; if (log) log.push({ t: 'enter', h, k: o.k, n: o.n, col: o.col }); } settle(s, log); }
 function tap(s, i, log) { const m = mate(s, i), from = m < 0 ? [i] : [i, m], group = from.map(c => ({ ...s.cols[c][0], col: c })); for (const c of from) s.cols[c] = s.cols[c].slice(1); hang(s, group, log); }
-/* A move is a number. 0 to 3 hangs the front hive of that stack. The rest are power-ups: HOOK adds a hook, QUEEN + h fills the hive on hook h
-   with cells of its colour from anywhere, SWAP + i trades the front two hives of stack i. */
-const HOOK = 4, QUEEN = 10, SWAP = 20, kindOf = m => m < HOOK ? '' : m === HOOK ? 'hook' : m < SWAP ? 'queen' : 'swap';
+/* A move is a number. 0 to 3 hangs the front hive of that stack. The rest are power-ups: HOOK adds a hook, CLEAR + k takes one colour
+   out of the game (its cells and its hives), ROW trades the front hive of every stack with the one behind it. */
+const HOOK = 4, CLEAR = 10, ROW = 20, kindOf = m => m < HOOK ? '' : m === HOOK ? 'hook' : m < ROW ? 'clear' : 'swap';
+/* Could every hive leave, hooks aside? Crossed vines can hold each other back for good. */
+function loose(cols) {
+  const c = cols.map(v => v.slice());
+  for (let go = true; go;) { go = false; for (let i = 0; i < c.length; i++) { const l = c[i][0]?.l, j = l ? c.findIndex((v, x) => x !== i && v[0]?.l === l) : i; if (c[i].length && j >= 0) { c[i].shift(); if (j !== i) c[j].shift(); go = true; } } }
+  return c.every(v => !v.length);
+}
+/* A stack whose trade would lock two vines together stays as it is. */
+const traded = cols => cols.reduce((all, c, i) => { if (c.length < 2) return all; const t = all.slice(); t[i] = [c[1], c[0], ...c.slice(2)]; return loose(t) ? t : all; }, cols);
+/* How many taps a set of stacks still takes: a tied pair goes up on one. */
+const tapsIn = cols => cols.flat().length - new Set(cols.flat().map(o => o.l).filter(Boolean)).size;
 function act(s, m, log) {
   if (m < HOOK) return tap(s, m, log);
   if (m === HOOK) return void s.hooks.push(null);
-  if (m >= SWAP) { const c = s.cols[m - SWAP]; return void (s.cols[m - SWAP] = [c[1], c[0], ...c.slice(2)]); }
-  const h = m - QUEEN, H = s.hooks[h], took = BY.filter(i => s.k[i] === H.k).slice(0, H.n);
-  for (const b of took) { s.k[b] = -1; s.left--; s.z ^= Z1[b]; s.y ^= Z2[b]; if (log) log.push({ t: 'take', h, cell: b }); }
-  s.hooks[h] = null;
-  for (const b of took) if (CELLS[b].edge || CELLS[b].in.some(v => s.open[v] && s.k[v] < 0)) reach(s, b);
+  if (m >= ROW) return void (s.cols = traded(s.cols));
+  const k = m - CLEAR, took = CELLS.flatMap((_, i) => s.k[i] === k ? [i] : []), cut = new Set(s.cols.flat().filter(o => o.k === k && o.l).map(o => o.l));
+  for (const b of took) { s.k[b] = -1; s.left--; s.z ^= Z1[b]; s.y ^= Z2[b]; if (log) log.push({ t: 'take', cell: b }); }
+  s.heap[k] = []; s.hooks = s.hooks.map(h => h && h.k === k ? null : h);
+  s.cols = s.cols.map(c => c.filter(o => o.k !== k).map(o => { if (!cut.has(o.l)) return o; const { l, ...rest } = o; return rest; }));
+  for (const b of took) if (s.open[b]) for (const v of CELLS[b].in) reach(s, v);
   settle(s, log);
 }
 const replay = (L, moves) => { const s = fresh(L.k, L.hooks, L.cols); for (const m of moves) act(s, m); return s; };
 /* Every hive has to go up, so a win always takes this many taps. Anything more was undone or was a power-up. */
-const parOf = L => L.cols.flat().length - new Set(L.cols.flat().map(o => o.l).filter(Boolean)).size;
+const parOf = L => tapsIn(L.cols);
 
 /* Two boards with the same mark play the same from there on, so each is worked out once. */
 const mark_ = s => s.cols.map(c => c.length).join('') + s.hooks.map(h => h ? h.k * 100 + h.n : 0).sort().join() + '/' + s.z + '/' + s.y;
