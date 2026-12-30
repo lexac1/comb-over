@@ -97,12 +97,16 @@ function trail(j, h, want) {
   for (let i = N; i < SPOTS.length; i++) if (SPOTS[i].r === NR) { const e = Math.abs(spotPos(i).x - p.x); if (e < best) { best = e; from = i; } }
   /* Clear cells are the ones already gathered, plus those this hive's own bees ahead are about to take. */
   const way = trailTo(from, v => gone[v] || by[v] === h, want); if (!way) return null;
-  const cell = way[0], pts = way.map(spotPos);
+  return { ...lay(p, way), way, cell: way[0] };
+}
+/* The same trail in screen places. Laid again whenever the screen changes shape. */
+function lay(p, way) {
+  const pts = way.map(spotPos);
   pts.push({ x: p.x, y: p.y - 24 * G.s }); pts.reverse();
   const soft = pts.map((a, i) => i && i < pts.length - 1 ? { x: (pts[i - 1].x + a.x * 2 + pts[i + 1].x) / 4, y: (pts[i - 1].y + a.y * 2 + pts[i + 1].y) / 4 } : a);
   let len = 0; soft[0].d = 0;
   for (let i = 1; i < soft.length; i++) { len += Math.hypot(soft[i].x - soft[i - 1].x, soft[i].y - soft[i - 1].y); soft[i].d = len; }
-  return { pts: soft, len, cell };
+  return { pts: soft, len };
 }
 function along(t, d) {
   let i = 1; while (i < t.pts.length - 1 && t.pts[i].d < d) i++;
@@ -343,7 +347,12 @@ $('hint').onclick = () => {
 };
 addEventListener('keydown', e => { if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return; const n = +e.key; if (n >= 1 && n <= L.cols.length) press(n - 1); else if (e.key === 'u') undo(); else if (e.key === 'h') $('hint').click(); });
 setInterval(() => { const a = sv.lives; rest(); if (sv.lives !== a) { refresh(); save(); } if ($('lose').open) lost(); }, 1000);
-const resized = new ResizeObserver(() => { if (L) { size(); if (bees.length) snap(); } }); resized.observe(document.querySelector('main'));
+const resized = new ResizeObserver(() => {
+  if (!L) return; size();
+  /* Bees in the air keep going from the same point of their trail. */
+  for (const b of bees) { const f = b.d / b.way.len; Object.assign(b.way, lay(hookPos(hung.indexOf(b.h)), b.way.way)); b.d = f * b.way.len; }
+  puffs = [];
+}); resized.observe(document.querySelector('main'));
 
 function boot(hot) {
   let o = hot; if (!o?.n) try {
