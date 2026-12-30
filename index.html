@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Comb Over</title>
-<meta name="build" content="0fb35c9edddc">
+<meta name="build" content="15354dda6e11">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="A relaxing bee puzzle. No ads, nothing to buy.">
 <link rel="icon" href="tab.svg" type="image/svg+xml">
@@ -40,7 +40,7 @@ dialog::backdrop{background:#0006}
 dialog h2{font-size:28px;line-height:1.1;margin:4px 0 8px;font-weight:800}
 dialog p{margin:0 0 14px}
 .row{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}.row button{flex:1}
-.lab{text-align:left;margin:14px 0 0}
+#stars{font-size:38px;line-height:1.1;letter-spacing:4px;margin-bottom:6px}summary{min-height:46px;display:grid;place-items:center;cursor:pointer;margin-top:10px;text-decoration:underline}#kit{display:grid;gap:8px}#kit button{padding:8px 12px;line-height:1.25}#wg:empty{display:none}.lab{text-align:left;margin:14px 0 0}#jump{align-items:center}#num{font:inherit;color:var(--ink);background:none;border:2px solid var(--line);border-radius:14px;min-height:46px;width:88px;padding:0 10px;text-align:center}#later:empty{display:none}
 #album{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
 #album button{height:auto;padding:4px;font-size:14px}#album canvas,#winpic{width:100%;display:block}
 #winpic{max-width:240px;margin:0 auto 10px}
@@ -55,18 +55,24 @@ dialog p{margin:0 0 14px}
 </style></head><body>
 <header><h1>Comb Over</h1><span id="lv"></span><span id="lives" role="img"></span><button id="menu">Menu</button></header>
 <main><canvas id="c" aria-hidden="true"></canvas><div id="taps"></div><div id="say" role="status"></div></main>
-<footer><button id="undo">Undo</button><button id="hint">Hint</button><button id="speed">Fast</button><button id="again">Restart</button></footer>
-<dialog id="win"><canvas id="winpic" width="480" height="480"></canvas><h2 id="wt"></h2><p id="wp"></p><div class="row"><button id="next">Next picture</button></div></dialog>
+<footer><button id="undo">Undo</button><button id="hint">Hint</button><button id="items">Items</button><button id="again">Restart</button></footer>
+<dialog id="win"><canvas id="winpic" width="480" height="480"></canvas><h2 id="wt"></h2><div id="stars" role="img"></div><p id="wp"></p><p id="wg"></p><div class="row"><button id="next">Next picture</button></div></dialog>
 <dialog id="lose"><h2>The hooks are blocked</h2><p>The hives on them have nothing left within reach, and no other hive can leave.</p><p id="lp"></p><div class="row"><button id="lundo">Undo one move</button><button id="lagain">Restart</button><button id="lalbum">Finished pictures</button></div></dialog>
+<dialog id="bag"><h2 id="bt"></h2><p id="bp"></p><div id="kit"></div><div class="row"><button id="bshut">Close</button></div></dialog>
 <dialog id="opts"><h2>Menu</h2>
-<p>Tap a hive to hang it on a free hook. Its bees gather cells of its colour that they can reach. A full hive leaves; one that is still waiting blocks its hook. Two hives tied by a garland leave together, so both must be at the front and they need two free hooks.</p><p>Tap a colour in the picture to count it. Ringed cells are within reach now.</p>
-<p>Getting stuck costs a life. One comes back every 8 minutes, and winning a tricky picture or a replay earns one. A win with no hint earns a fast flight, or two on tricky ones.</p>
+<p id="tally"></p>
+<div class="lab">Difficulty</div><div class="row" id="bases"></div>
+<div class="lab">Pictures</div><form class="row" id="jump"><label for="num">Go to picture</label><input id="num" type="number" inputmode="numeric" min="1" max="9999"><button>Go</button></form>
+<div class="row"><button id="mix"></button><button id="skip"></button></div><p id="later" role="status"></p>
 <div class="lab">Look</div><div class="row" id="looks"></div>
 <div class="row"><button id="snd"></button><button id="mk"></button></div>
-<div class="row"><button id="skip"></button></div>
 <div class="lab" id="al">Finished pictures</div><div id="album"></div>
+<details><summary>How to play</summary><p>Tap a hive to hang it on a free hook. Its bees gather cells of its colour that they can reach. A full hive leaves; one that is still waiting blocks its hook. Two hives joined by a strap leave together, so both must be at the front and they need two free hooks.</p><p>Tap a colour in the picture to count it. Ringed cells are within reach now.</p>
+<p>Every picture can be won. Stars are for not wasting moves: undone taps and power-ups count, and a hint costs a star. Three stars earn a fast flight.</p><p>Getting stuck costs a life and ends your streak. Every third win earns a life, and one comes back every 20 minutes. Three wins in a row earn a power-up; ten earn a Queen bee and 1,000 points.</p></details>
 <div class="row"><button id="shut">Back to the bees</button></div></dialog>
 <script src="pictures.js?v=f74c10dc"></script>
-<script src="rules.js?v=cd992922"></script>
-<script src="game.js?v=d9aaa1d4"></script>
+<script src="invent.js?v=1a624f99"></script>
+<script src="deals.js?v=a5390732"></script>
+<script src="rules.js?v=a96371ab"></script>
+<script src="game.js?v=ace059c6"></script>
 </body></html>

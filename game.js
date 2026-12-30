@@ -3,19 +3,23 @@
 const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const NAMES = { gold: 'Gold', poppy: 'Red', blue: 'Blue', leaf: 'Green', lilac: 'Lilac', cream: 'Cream', plum: 'Plum', sky: 'Sky blue', pink: 'Pink', soil: 'Brown' };
-const LOOKS = { honey: 'Honey', dusk: 'Dusk', orchard: 'Orchard' }, INK = '#3a2412', WAX = '#c98a2b', FRAME = '#7a4a17', HOLE = '#2e1b0c';
+const LOOKS = { honey: 'Honey', dusk: 'Dusk', orchard: 'Orchard' }, INK = '#3a2412', WAX = '#c98a2b', FRAME = '#7a4a17', HOLE = '#2e1b0c', STRAP = ['#ffffff', '#c8f53c', '#12d6c0', '#ff7a1a', '#8a8f98'];
 /* PACE: picture widths a bee flies per second. */
-const MAX = 5, REST = 8 * 60e3, PACE = .38, FAST = 3.5, KEY = 'comb-over-4', OLD = 'comb-over-3';
+const MAX = 5, REST = 20 * 60e3, PACE = .38, FAST = 3.5, RUSH = 6, LAST = 200, KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
-const DEAL = 2; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
-const sv = { cells: N, deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, mk: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false };
+const DEAL = 3; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
+const sv = { cells: N, deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, mk: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false, base: 1, now: 1, mix: false, used: 0, wins: 0, streak: 0, pts: 0, best: {}, stars: {}, items: { swap: 1, hook: 0, queen: 0 } };
+/* used: taps on this picture, undone ones too. wins: every third earns a life. best and stars: the top score and rating per picture. */
+/* base: the difficulty chosen in the menu. now: the one this picture was dealt with. mix: next pictures come in any order. */
 /* hung: the hive you see on each hook. seat: which of those hives each hook in the rules means. by: the hive whose bee is after a cell. */
-let L, S, G = {}, bees = [], hung = [], seat = [], gone = [], by = [], puffs = [], petals = [], clock = 0, last = 0, over = null, glow = -1, next = -1, shake = [-1, 0], dirty = true, toned = 0, ac;
+let L, S, G = {}, bees = [], hung = [], seat = [], gone = [], by = [], puffs = [], petals = [], clock = 0, last = 0, over = null, glow = -1, pulse = [0, 0], shake = [-1, 0], dirty = true, toned = 0, ac;
 const comb = document.createElement('canvas'), wings = [0, 1].map(() => document.createElement('canvas'));
 
 /* Lives and fast flights are earned or waited for. Nothing is for sale. */
 function rest() { while (sv.lives < MAX && Date.now() - sv.at >= REST) { sv.lives++; sv.at += REST; } }
-function spend() { rest(); if (sv.lives === MAX) sv.at = Date.now(); sv.lives = Math.max(0, sv.lives - 1); }
+function spend() { rest(); if (sv.lives === MAX) sv.at = Date.now(); sv.lives = Math.max(0, sv.lives - 1); sv.streak = 0; }
+/* Power-ups are only used up by a win: undo or start again and they come back. */
+function refund(ms) { for (const m of ms) if (kindOf(m)) sv.items[kindOf(m)]++; }
 const wait = () => { const m = Math.max(0, REST - (Date.now() - sv.at)); return Math.floor(m / 6e4) + ':' + String(Math.floor(m / 1e3) % 60).padStart(2, '0'); };
 const replayed = () => sv.done.includes(L.n);
 /* data-* on the body is for the play tests: cells left, which hooks are taken, how it ended. */
@@ -23,12 +27,12 @@ const save = () => { Object.assign(document.body.dataset, { left: S.left, hung: 
 const say = t => { $('say').textContent = t; };
 
 function start(n, keep) {
-  L = level(n);
+  if (!keep) { sv.now = sv.base; sv.used = 0; refund(sv.moves); }
+  L = level(n, sv.now);
   if (!keep) { sv.moves = []; sv.help = sv.stuck = false; if (n !== sv.n) sv.fastOn = false; }
   sv.n = n;
   try { S = replay(L, sv.moves); } catch { sv.moves = []; S = replay(L, []); }
   document.querySelectorAll('dialog[open]').forEach(x => x.close());
-  $('lv').innerHTML = 'Picture ' + n + '<br>' + L.tag;
   $('taps').innerHTML = '';
   L.cols.forEach((_, i) => { const b = document.createElement('button'); b.id = 't' + i; b.onpointerdown = e => { if (e.button) return; e.preventDefault(); press(i); }; b.onclick = e => { if (!e.detail) press(i); }; $('taps').append(b); }); /* touch counts at once, so a sliding finger can't lose it; click is for keyboards */
   say(n === 1 && !keep ? 'Tap a hive to send its bees out' : L.name + ': ' + L.hooks + ' hooks');
@@ -57,32 +61,64 @@ function renew() {
 document.addEventListener('visibilitychange', check); addEventListener('pageshow', check); setInterval(check, 10 * 60e3);
 /* Put the screen in step with the rules, with no bees in the air. */
 function snap() {
-  bees = []; puffs = []; petals = []; over = null; glow = next = -1; dirty = true; look4.k = -1; document.body.dataset.end = '';
+  bees = []; puffs = []; petals = []; over = null; glow = -1; armed = ''; offered = -1; dirty = true; look4.k = -1; document.body.dataset.end = '';
   gone = Array.from(S.k, v => v < 0); by = Array(N).fill(null);
   seat = S.hooks.map(h => h && { k: h.k, cap: h.n, got: 0, todo: [], in: true, ready: 0 }); hung = seat.slice(); refresh();
 }
 function refresh() {
   rest();
   $('undo').disabled = !sv.moves.length;
-  $('speed').textContent = sv.fastOn ? 'Fast on' : 'Fast: ' + sv.fast; $('speed').setAttribute('aria-pressed', sv.fastOn);
+  $('lv').innerHTML = `${L.n} · ${L.tag}<br>Move ${sv.used} of ${parOf(L)}`;
+  $('items').textContent = 'Items ' + (sv.fast + sv.items.swap + sv.items.hook + sv.items.queen);
   $('lives').textContent = '♥ ' + sv.lives; $('lives').setAttribute('aria-label', sv.lives + ' lives');
   S.cols.forEach((c, i) => { const b = $('t' + i); b.disabled = !c.length; b.setAttribute('aria-label', c.length ? `Stack ${i + 1}: ${KEYS[c[0].k]} hive, ${c[0].n} cells` : `Stack ${i + 1}: empty`); });
 }
 function press(i) {
   if (!S.cols[i].length || over) return;
+  if (armed === 'swap') {
+    armed = ''; if (S.cols[i].length < 2) return say('That stack has only one hive');
+    spendItem('swap', SWAP + i); tone(520, .07); return say('Swapped');
+  }
+  armed = '';
   /* A hook is free only once you can see it is: a hive keeps it until its last bee is home. */
   const empty = hung.flatMap((h, j) => h ? [] : [j]), tied = S.cols[i][0].l;
-  if (!can(S, i)) {
-    shake = [i, performance.now()]; tone(150, .1);
-    return say(tied && mate(S, i) < 0 ? 'Its garland is tied to a hive further back' : tied ? 'A tied pair needs two free hooks' : 'Every hook is blocked or about to be');
+  if (!can(S, i) || empty.length < (tied ? 2 : 1)) {
+    shake = [i, performance.now()]; if (tied) pulse = [tied, performance.now()]; tone(150, .1);
+    return say(tied && mate(S, i) < 0 ? 'It is strapped to a hive further back' : tied ? 'A strapped pair needs two free hooks' : 'Every hook is full');
   }
-  /* Tapped a moment early, with bees still flying home: remember it and hang it when the hook clears. The latest tap wins. */
-  if (empty.length < (tied ? 2 : 1)) { if (next !== i) tone(260, .06); next = i; return say('Next up, as soon as a hook clears'); }
-  next = -1; glow = -1; sv.moves.push(i); const log = [], came = []; tap(S, i, log);
+  glow = -1; sv.moves.push(i); sv.used++; const log = [], came = []; tap(S, i, log);
   for (const e of log) if (e.t === 'enter') { const j = empty.shift(), h = { k: e.k, cap: e.n, got: 0, todo: [], in: false, ready: 0, ...stackPos(e.col) }; hung[j] = seat[e.h] = h; came.push(h); } else seat[e.h].todo.push(e.cell);
-  say(came.every(h => h.todo.length) ? '' : 'Nothing in reach yet, so it waits'); tone(330, .08); refresh(); save();
+  say(rush() ? 'That wins it. Everyone home!' : came.every(h => h.todo.length) ? '' : 'Nothing in reach yet, so it waits'); tone(330, .08); refresh(); save();
 }
-function undo() { if (!sv.moves.length) return; sv.moves.pop(); S = replay(L, sv.moves); sv.stuck = false; snap(); say('One move back'); save(); }
+/* The last hive is up and every cell has a bee to fetch it: the win is certain, so the rest runs by quickly. */
+const rush = () => !S.left && !over;
+function undo() { if (!sv.moves.length) return; refund([sv.moves.pop()]); S = replay(L, sv.moves); sv.stuck = false; snap(); say('One move back'); save(); }
+
+/* Power-ups. Swap and Queen wait for a second tap to say which hive. */
+let armed = '', offered = -1;
+function spendItem(kind, m) { const log = []; sv.items[kind]--; sv.moves.push(m); sv.used++; glow = -1; act(S, m, log); refresh(); save(); return log; }
+function useItem(kind) {
+  $('bag').close(); if (over) return;
+  if (kind === 'fast') { sv.fast--; sv.fastOn = true; refresh(); save(); return say('Fast flight on for this picture'); }
+  if (kind === 'swap') { armed = 'swap'; return say('Tap the stack whose front two hives should trade places'); }
+  if (kind === 'queen') { armed = 'queen'; return say('Tap a waiting hive on its hook'); }
+  spendItem('hook', HOOK); hung.push(null); seat.push(null); relay(); tone(660, .07); say('One more hook for this picture');
+}
+/* The Queen fills one hive from anywhere. Her cells go at once; bees already out for that hive still finish their trips. */
+function crown(j) {
+  const h = hung[j], r = h?.in ? seat.indexOf(h) : -1; if (r < 0 || !S.hooks[r]) return say('That hive will fill by itself. Tap one that is waiting');
+  armed = ''; for (const e of spendItem('queen', QUEEN + r)) if (e.t === 'take') { wipe(e.cell); h.cap--; const p = spotPos(e.cell); puffs.push({ ...p, k: h.k, t: 0, s: .3 }); } else seat[e.h].todo.push(e.cell);
+  [523, 659, 880, 1046].forEach((n, i) => setTimeout(() => tone(n, .06), i * 80)); say('The Queen filled it'); if (h.got >= h.cap) leave(h); save();
+}
+function leave(h) { const j = hung.indexOf(h); hung[j] = null; puffs.push({ ...hookPos(j), k: h.k, t: 0 }); tone(1046, .06); }
+function bag(stuck) {
+  $('bt').textContent = stuck ? 'The hooks are blocked' : 'Items'; $('bp').textContent = stuck ? 'One of these could still save it. Close this and it costs a life.' : `Three wins in a row without losing a life earn a power-up, ten earn a Queen bee. Your streak is ${sv.streak}.`;
+  $('kit').innerHTML = '';
+  for (const [k, name, what, n, off] of [['swap', 'Swap', 'Trade the front two hives of a stack', sv.items.swap, !S.cols.some(c => c.length > 1)], ['hook', 'Spare hook', 'One more hook for this picture', sv.items.hook, S.hooks.length > 5], ['queen', 'Queen bee', 'Fills one waiting hive with cells from anywhere, even walled in', sv.items.queen, !S.hooks.some(h => h)], ['fast', 'Fast flight', 'Bees fly faster for this picture', sv.fast, sv.fastOn || stuck]]) {
+    const b = document.createElement('button'); b.innerHTML = `<b>${name} × ${n}</b><br>${what}`; b.disabled = !n || off; b.onclick = () => useItem(k); $('kit').append(b);
+  }
+  $('bag').showModal();
+}
 
 /* iPhones only start sound when a finger lifts. */
 addEventListener('pointerup', () => { if (sv.snd && ac && ac.state !== 'running') ac.resume().catch(() => {}); });
@@ -122,7 +158,7 @@ function size() {
   wings.forEach(sprite); dirty = true;
 }
 const spotPos = i => ({ x: G.px + SPOTS[i].x * G.u, y: G.py + SPOTS[i].y * G.u * .866 });
-const hookPos = h => ({ x: G.W / 2 + Math.min(G.pw * .185, 110) * (h - (L.hooks - 1) / 2), y: G.hy + G.hk * .58 });
+const hookPos = h => ({ x: G.W / 2 + Math.min(G.pw * .185, 110, G.pw * .84 / Math.max(1, hung.length - 1)) * (h - (hung.length - 1) / 2), y: G.hy + G.hk * .58 });
 const stackPos = i => ({ x: G.W / 2 + G.cw * (i - 1.5), y: G.sy + 26 * G.s });
 
 /* A bee's trail: up from its hook, along the wax rim, then through opened cells to the nearest cell in want. */
@@ -196,7 +232,6 @@ function wipe(i) { gone[i] = true; const c = comb.getContext('2d'), p = spotPos(
 
 function step(now, dt) {
   clock += dt;
-  if (next >= 0) { const o = S.cols[next][0]; if (!o || !can(S, next)) next = -1; else if (hung.filter(h => !h).length >= (o.l ? 2 : 1)) press(next); }
   const gap = Math.max(18, G.pw / 20) / G.V;
   hung.forEach((h, j) => {
     if (!h) return;
@@ -218,12 +253,15 @@ function step(now, dt) {
   for (const b of bees) {
     b.d += dt * G.V * (b.home ? -1 : 1);
     if (!b.home && b.d >= b.way.len) { b.home = true; b.d = 2 * b.way.len - b.d; wipe(b.cell); if (now - toned > 80) { toned = now; tone(NOTES[(CELLS[b.cell].r + CELLS[b.cell].c) % 7], .025); } }
-    if (b.home && b.d <= 0) { b.done = true; if (++b.h.got >= b.h.cap) { const j = hung.indexOf(b.h); hung[j] = null; puffs.push({ ...hookPos(j), k: b.k, t: 0 }); tone(1046, .06); } }
+    if (b.home && b.d <= 0) { b.done = true; if (++b.h.got >= b.h.cap) leave(b.h); }
   }
   bees = bees.filter(b => !b.done); puffs.forEach(p => p.t += dt / 450); puffs = puffs.filter(p => p.t < 1);
   if (bees.length || over || hung.some(h => h && (!h.in || h.todo.length))) return;
   if (!S.left) finish('win', false, won);
   else if (!legal(S).length) {
+    /* Stuck, but a power-up might still save it: offer once before a life goes. */
+    if (armed || $('bag').open) return;
+    if (offered !== sv.moves.length && !sv.stuck && (sv.items.hook && S.hooks.length < 6 || sv.items.queen || sv.items.swap && free(S))) { offered = sv.moves.length; return bag(true); }
     const fresh = !sv.stuck && !replayed();
     if (!sv.stuck) { sv.stuck = sv.help = true; if (fresh) spend(); save(); refresh(); }
     finish('lose', fresh, () => { lost(); $('lose').showModal(); });
@@ -275,13 +313,14 @@ function draw(now) {
   if (dirty) layer(); g.drawImage(comb, 0, 0, W, H);
   /* counting: every cell of the chosen colour stays bright, the rest dims */
   if (look4.k >= 0 && now < look4.till) {
+    dig();
     CELLS.forEach((c, i) => { if (gone[i]) return; const p = spotPos(i); if (L.k[i] !== look4.k) hex(p.x, p.y, G.u * .55, '#3a2412b8'); else if (reached(i)) { hex(p.x, p.y, G.u * .56, '#fff'); hex(p.x, p.y, G.u * .4, colour(L.k[i])); } });
   }
   /* the branch and its hooks */
   const sad = over?.kind === 'lose' && !calm ? now - over.at : 1e9, wob = sad < 900 ? Math.sin(sad / 38) * 7 * (1 - sad / 900) : 0;
   const by = G.hy + 8, half = G.pw * .47; g.lineCap = 'round'; g.strokeStyle = FRAME; g.lineWidth = 10; g.beginPath(); g.moveTo(W / 2 - half, by); g.quadraticCurveTo(W / 2, by + 8, W / 2 + half, by - 2); g.stroke();
   g.fillStyle = '#3f9150'; for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(W / 2 - half + 16 + i * (half * 2 - 32) / 6, by - 6 + i % 2 * 13, 9, 4.5, i % 2 ? .5 : -.5, 0, 7); g.fill(); }
-  for (let h = 0; h < L.hooks; h++) {
+  for (let h = 0; h < hung.length; h++) {
     const p = hookPos(h); g.lineWidth = 3; g.strokeStyle = v('--ink'); g.beginPath(); g.moveTo(p.x, by + 5); g.lineTo(p.x, p.y - 26 * s); g.stroke();
     const on = hung[h];
     if (on?.in) {
@@ -295,17 +334,19 @@ function draw(now) {
     const p = stackPos(i);
     for (let j = c.length - 1; j >= 0; j--) {
       const x = p.x + (!j && shake[0] === i && now - shake[1] < 320 ? Math.sin((now - shake[1]) / 22) * 5 : 0), y = p.y + j * G.row;
-      if (!j) { const on = glow === i || next === i; g.fillStyle = on ? '#fff' : '#fff6dc'; g.beginPath(); g.roundRect(x - 31 * s, y - 29 * s, 62 * s, 57 * s, 14 * s); g.fill(); if (on) { g.lineWidth = 4; g.strokeStyle = '#3f6fd8'; g.stroke(); } }
+      if (!j) { const on = glow === i; g.fillStyle = on ? '#fff' : '#fff6dc'; g.beginPath(); g.roundRect(x - 31 * s, y - 29 * s, 62 * s, 57 * s, 14 * s); g.fill(); if (on) { g.lineWidth = 4; g.strokeStyle = '#3f6fd8'; g.stroke(); } }
       hive(x, y, j ? s * .94 : s, c[j].k, c[j].n);
     }
   });
-  /* garlands between tied hives */
-  const ends = {}; S.cols.forEach((c, i) => c.forEach((o, j) => { if (o.l) (ends[o.l] ??= []).push({ x: stackPos(i).x, y: stackPos(i).y + j * G.row }); }));
-  for (const [a, b] of Object.values(ends)) if (b) {
-    const ax = a.x + 17 * s, bx = b.x - 17 * s, mx = (ax + bx) / 2, my = (a.y + b.y) / 2 + 9 * s;
-    for (const [w, c] of [[8, INK], [4.5, '#fff3d2']]) { g.lineWidth = w * s; g.strokeStyle = c; g.beginPath(); g.moveTo(ax, a.y - 10 * s); g.quadraticCurveTo(mx, my + 8 * s, bx, b.y - 10 * s); g.stroke(); }
-    for (const [x, y, r] of [[ax, a.y - 10 * s, 5], [bx, b.y - 10 * s, 5], [mx, my, 6]]) { g.fillStyle = INK; g.beginPath(); g.arc(x, y, r * 1.75 * s, 0, 7); g.fill(); g.fillStyle = '#f48fb4'; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(x + r * .85 * s * Math.cos(i * 1.257), y + r * .85 * s * Math.sin(i * 1.257), r * .6 * s, 0, 7); g.fill(); } g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x, y, r * .5 * s, 0, 7); g.fill(); }
-  }
+  /* Straps between tied hives. Each pair has a colour no hive uses: a ring round both, and a strap bolted to the facing sides. */
+  const ends = {}; S.cols.forEach((c, i) => c.forEach((o, j) => { if (o.l) (ends[o.l] ??= []).push({ x: stackPos(i).x, y: stackPos(i).y + j * G.row, j }); }));
+  Object.entries(ends).forEach(([l, [a, b]]) => {
+    if (!b) return; const c = STRAP[(l - 1) % STRAP.length], lit = pulse[0] === +l && now - pulse[1] < 900 && (now - pulse[1]) % 300 < 170, f = lit ? '#fff' : c;
+    for (const e of [a, b]) for (const [w, z] of [[7.5, INK], [4, f]]) { g.lineWidth = w * s; g.strokeStyle = z; g.beginPath(); g.roundRect(e.x - 31 * s, e.y - 13 * s, 62 * s, 40 * s, 13 * s); g.stroke(); }
+    const ax = a.x + 31 * s, bx = b.x - 31 * s, ay = a.y + 7 * s, by = b.y + 7 * s, mx = (ax + bx) / 2;
+    for (const [w, z] of [[14, INK], [9, f]]) { g.lineWidth = w * s; g.strokeStyle = z; g.lineCap = 'round'; g.beginPath(); g.moveTo(ax, ay); g.bezierCurveTo(mx, ay, mx, by, bx, by); g.stroke(); }
+    for (const [x, y] of [[ax, ay], [bx, by]]) { g.fillStyle = INK; g.beginPath(); g.arc(x, y, 8 * s, 0, 7); g.fill(); g.fillStyle = f; g.beginPath(); g.arc(x, y, 5 * s, 0, 7); g.fill(); g.fillStyle = INK; g.beginPath(); g.arc(x, y, 2 * s, 0, 7); g.fill(); }
+  });
   for (const h of hung) if (h && !h.in) hive(h.x, h.y, s, h.k, h.cap);
   /* bees: outbound keeps one side of the trail, homebound the other */
   const im = wings[calm ? 0 : Math.floor(now / 55) % 2], w = im.w;
@@ -315,21 +356,26 @@ function draw(now) {
     if (b.home) hex(w * .3, 0, Math.max(3.4, G.u * .55), colour(b.k));
     g.drawImage(im, -w / 2, -w / 2, w, w); g.restore();
   }
-  for (const p of puffs) { g.globalAlpha = 1 - p.t; for (let i = 0; i < 6; i++) hex(p.x + Math.cos(i * 1.05) * 40 * p.t, p.y + Math.sin(i * 1.05) * 40 * p.t, 6, colour(p.k)); g.globalAlpha = 1; }
+  for (const p of puffs) { g.globalAlpha = 1 - p.t; for (let i = 0; i < 6; i++) hex(p.x + Math.cos(i * 1.05) * 40 * p.t * (p.s || 1), p.y + Math.sin(i * 1.05) * 40 * p.t * (p.s || 1), 6 * (p.s ? .5 : 1), colour(p.k)); g.globalAlpha = 1; }
   if (over && !calm) { const t = Math.max(0, now - over.at); if (over.kind === 'win') cheer(t); else sulk(t, over.heart); }
 }
 
 /* Tap the picture to count a colour: how many cells are left, and how many a bee could reach now (ringed). */
 let look4 = { k: -1, till: 0 };
-const reached = i => CELLS[i].edge || CELLS[i].in.some(v => gone[v]);
+/* A hole the Queen made inside the picture is not a way in until bees have dug through to it. */
+let inside = new Set();
+function dig() { const seen = new Set(), line = CELLS.flatMap((c, i) => c.edge && gone[i] ? [i] : []); for (const i of line) if (!seen.has(i)) { seen.add(i); for (const v of CELLS[i].in) if (gone[v]) line.push(v); } inside = seen; }
+const reached = i => CELLS[i].edge || CELLS[i].in.some(v => inside.has(v));
 cv.addEventListener('pointerdown', e => {
-  if (over) return; const [x, y] = local(e); let hit = -1, best = G.u * .8;
+  if (over) return; const [x, y] = local(e);
+  if (armed === 'queen') { const j = hung.findIndex((h, j) => { const p = hookPos(j); return h && Math.hypot(p.x - x, p.y - y) < 36 * G.s + 8; }); if (j >= 0) return crown(j); armed = ''; return say('Queen bee put away'); }
+  let hit = -1, best = G.u * .8;
   CELLS.forEach((_, i) => { const p = spotPos(i), d = Math.hypot(p.x - x, p.y - y); if (d < best) { best = d; hit = i; } });
   if (hit < 0 || gone[hit] || look4.k === L.k[hit] && performance.now() < look4.till) { look4 = { k: -1, till: 0 }; return; }
-  const k = L.k[hit], all = CELLS.map((_, i) => i).filter(i => L.k[i] === k && !gone[i]);
+  dig(); const k = L.k[hit], all = CELLS.map((_, i) => i).filter(i => L.k[i] === k && !gone[i]);
   look4 = { k, till: performance.now() + 5000 }; say(`${NAMES[KEYS[k]]}: ${all.length} left, ${all.filter(reached).length} within reach now`);
 });
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(50, now - last) * (sv.fastOn ? FAST : 1); last = now; step(now, dt); draw(now); }
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(50, now - last) * (rush() ? RUSH : sv.fastOn ? FAST : 1); last = now; step(now, dt); draw(now); }
 
 /* Panels */
 function mini(c, k) { const x = c.getContext('2d'), u = c.width / (NC + 1.4); CELLS.forEach((v, i) => hex(u * (.95 + v.x), u * (3 + v.y * .866), u * .6, colour(k[i]), x)); }
@@ -338,25 +384,40 @@ function lost() {
   $('lp').textContent = free ? 'This is a replay, so it cost no life.' : out ? `That was your last life. The next one arrives in ${wait()}, or win a finished picture again to earn one.` : `That cost a life. You have ${sv.lives} left.`;
   $('lundo').disabled = $('lagain').disabled = out; $('lalbum').hidden = !out || !sv.done.length;
 }
+const WORTH = { Gentle: 100, Steady: 200, Tricky: 300, Wicked: 500 };
 function won() {
   check();
   if (S.left) return;
-  const again = replayed(), hard = L.tag === 'Tricky' || L.tag === 'Wicked', f = again || sv.help ? 0 : hard ? 2 : 1, l = (again || hard) && sv.lives < MAX ? 1 : 0;
-  if (!again) sv.done.push(L.n);
-  sv.fast += f; sv.lives += l; sv.n = nextUp(); sv.moves = []; sv.fastOn = sv.help = false; refresh(); save();
-  const got = [f && (f > 1 ? '2 fast flights' : '1 fast flight'), l && '1 life'].filter(Boolean).join(' and ');
-  mini($('winpic'), L.k); $('wt').textContent = L.name;
-  $('wp').textContent = `${L.tag} picture ${L.n} gathered. ` + (got ? `You earned ${got}.` : again ? '' : 'Win with no hint and without getting stuck to earn a fast flight.');
+  /* Three stars for no wasted taps, two for up to four. A hint caps it at two. */
+  const again = replayed(), par = parOf(L), stars = Math.min(sv.help ? 2 : 3, sv.used <= par ? 3 : sv.used <= par + 4 ? 2 : 1), got = [], took = sv.used;
+  if (!again) { sv.done.push(L.n); sv.streak++; } sv.wins++;
+  const pts = WORTH[L.tag] * stars + (again ? 0 : 20 * Math.min(10, sv.streak)), gain = Math.max(0, pts - (sv.best[L.n] || 0)), bonus = !again && sv.streak % 10 === 0 ? 1000 : 0;
+  sv.best[L.n] = Math.max(pts, sv.best[L.n] || 0); sv.stars[L.n] = Math.max(stars, sv.stars[L.n] || 0); sv.pts += gain + bonus;
+  if (!again && stars === 3) { sv.fast++; got.push('a fast flight'); }
+  if (bonus) { sv.items.queen++; got.push(`a Queen bee and ${bonus} bonus points for ${sv.streak} in a row`); }
+  else if (!again && sv.streak % 3 === 0) { const k = sv.streak % 2 ? 'swap' : 'hook'; sv.items[k]++; got.push(`a ${k === 'swap' ? 'Swap' : 'Spare hook'} for ${sv.streak} in a row`); }
+  if (sv.wins % 3 === 0 && sv.lives < MAX) { sv.lives++; got.push('a life for your third win'); }
+  sv.n = nextUp(); sv.moves = []; sv.used = 0; sv.fastOn = sv.help = false; save(); $('lives').textContent = '♥ ' + sv.lives;
+  mini($('winpic'), L.k); $('wt').textContent = L.name; $('stars').textContent = '★★★'.slice(0, stars) + '☆☆☆'.slice(stars); $('stars').setAttribute('aria-label', stars + ' of 3 stars');
+  $('wp').textContent = `${L.tag} picture ${L.n}: ${took} moves, best possible ${par}. ${gain + bonus ? '+' + (gain + bonus).toLocaleString('en-US') + ' points' : 'No new points'}, ${sv.pts.toLocaleString('en-US')} in all. Streak ${sv.streak}.`;
+  $('wg').textContent = got.length ? 'You earned ' + got.join(', and ') + '.' : '';
   $('win').showModal();
 }
-const nextUp = () => { let n = L.n + 1; while (sv.done.includes(n)) n++; return n; };
+function nextUp() {
+  if (sv.mix) { const left = Array.from({ length: LAST }, (_, i) => i + 1).filter(n => n !== L.n && !sv.done.includes(n)); if (left.length) return left[Math.random() * left.length | 0]; }
+  let n = L.n + 1; while (sv.done.includes(n)) n++; return n;
+}
 function menu() {
   rest(); $('looks').innerHTML = '';
   for (const k in LOOKS) { const b = document.createElement('button'); b.textContent = LOOKS[k]; b.setAttribute('aria-pressed', sv.look === k); b.onclick = () => { sv.look = k; look(); save(); menu(); }; $('looks').append(b); }
   $('snd').textContent = 'Sound ' + (sv.snd ? 'on' : 'off'); $('mk').textContent = 'Colour marks ' + (sv.mk ? 'on' : 'off');
-  $('skip').textContent = replayed() ? 'Go to the next new picture' : 'Skip this picture (costs a life)'; $('skip').disabled = !replayed() && !sv.lives;
+  $('bases').innerHTML = ''; BASES.forEach((v, i) => { const b = document.createElement('button'); b.textContent = v.name; b.setAttribute('aria-pressed', sv.base === i); b.onclick = () => { sv.base = i; if (sv.moves.length || over) save(); else start(L.n); menu(); }; $('bases').append(b); });
+  $('later').textContent = sv.base === sv.now ? '' : `This picture stays ${BASES[sv.now].name}. Restart it, or go on to the next, to change.`;
+  $('tally').textContent = `${sv.pts.toLocaleString('en-US')} points · streak ${sv.streak} · ${sv.done.length} finished · next life in ${3 - sv.wins % 3} win${sv.wins % 3 === 2 ? '' : 's'}`;
+  $('mix').textContent = 'Next pictures: ' + (sv.mix ? 'random mix' : 'in order'); $('num').value = L.n;
+  $('skip').textContent = sv.mix ? 'Give me another one' : 'Skip to the next picture'; $('skip').disabled = !sv.lives;
   $('album').innerHTML = ''; $('al').hidden = !sv.done.length;
-  for (const n of sv.done.slice(-24)) { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 170; mini(c, paint(n)); b.append(c, 'Play ' + n); b.onclick = () => start(n); $('album').append(b); }
+  for (const n of sv.done.slice(-24)) { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 170; mini(c, paint(n)); b.append(c, n + ' ' + '★★★'.slice(0, sv.stars[n] || 0)); b.onclick = () => start(n); $('album').append(b); }
   if (!$('opts').open) $('opts').showModal();
 }
 const look = () => { document.documentElement.dataset.look = sv.look; };
@@ -366,28 +427,32 @@ $('lundo').onclick = () => { $('lose').close(); undo(); }; $('lalbum').onclick =
 $('lose').addEventListener('cancel', e => { e.preventDefault(); if (!$('lundo').disabled) $('lundo').click(); });
 $('opts').addEventListener('close', () => { if (over?.done && S.left && !$('lose').open) { lost(); $('lose').showModal(); } });
 $('win').addEventListener('cancel', e => { e.preventDefault(); $('next').click(); });
-$('next').onclick = () => start(nextUp());
-$('skip').onclick = () => { if (!replayed()) { rest(); if (!sv.lives) return; spend(); } start(nextUp()); };
+$('next').onclick = () => start(sv.n === L.n ? nextUp() : sv.n);
+$('skip').onclick = () => { rest(); if (sv.lives) start(nextUp()); };
+$('jump').onsubmit = e => {
+  e.preventDefault(); rest(); const n = Math.min(9999, Math.max(1, Math.round(+$('num').value) || 1));
+  if (!sv.lives && !sv.done.includes(n)) return $('later').textContent = `No lives left. The next one arrives in ${wait()}, or play a finished picture to earn one.`;
+  start(n);
+};
+$('mix').onclick = () => { sv.mix = !sv.mix; save(); menu(); };
 $('menu').onclick = menu; $('shut').onclick = () => $('opts').close();
 $('snd').onclick = () => { sv.snd = !sv.snd; save(); menu(); }; $('mk').onclick = () => { sv.mk = !sv.mk; dirty = true; save(); menu(); };
-$('speed').onclick = () => {
-  if (sv.fastOn) return say('Fast until this picture is done');
-  if (!sv.fast) return say('Win with no hint to earn a fast flight');
-  sv.fast--; sv.fastOn = true; say('Fast flight on for this picture'); refresh(); save();
-};
+$('items').onclick = () => { if (!over) bag(false); }; $('bshut').onclick = () => $('bag').close();
 $('hint').onclick = () => {
   if (over) return;
-  for (let i = 0; i < 400; i++) { const m = playout(S, Math.random); if (m !== null && m >= 0) { glow = m; sv.help = true; save(); return say('Try the outlined hive'); } }
-  say('No way through found from here. Undo a move or two');
+  if (rush()) return say('Already won');
+  /* Not a guess: every way to play on has been looked through. */
+  const dead = new Set(), way = solve(S, dead); sv.help = true; save();
+  if (way) { glow = way[0]; return say('Tap the outlined hive'); }
+  if (dead.size >= MOST) return say('Too many ways to check. Undo a few moves and ask again');
+  let back = 1; while (back < sv.moves.length && !solve(replay(L, sv.moves.slice(0, -back)))) back++;
+  say(`No way to win from here. Undo ${back} move${back > 1 ? 's' : ''}`);
 };
 addEventListener('keydown', e => { if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return; const n = +e.key; if (n >= 1 && n <= L.cols.length) press(n - 1); else if (e.key === 'u') undo(); else if (e.key === 'h') $('hint').click(); });
 setInterval(() => { const a = sv.lives; rest(); if (sv.lives !== a) { refresh(); save(); } if ($('lose').open) lost(); }, 1000);
-const resized = new ResizeObserver(() => {
-  if (!L) return; size();
-  /* Bees in the air keep going from the same point of their trail. */
-  for (const b of bees) { const f = b.d / b.way.len; Object.assign(b.way, lay(hookPos(hung.indexOf(b.h)), b.way.way)); b.d = f * b.way.len; }
-  puffs = [];
-}); resized.observe(document.querySelector('main'));
+/* The screen changed shape, or a hook was added: bees in the air keep going from the same point of their trail. */
+function relay() { for (const b of bees) { const f = b.d / b.way.len; Object.assign(b.way, lay(hookPos(hung.indexOf(b.h)), b.way.way)); b.d = f * b.way.len; } puffs = []; }
+const resized = new ResizeObserver(() => { if (L) { size(); relay(); } }); resized.observe(document.querySelector('main'));
 
 function boot(hot) {
   let o = hot; if (!o?.n) try {
@@ -395,7 +460,8 @@ function boot(hot) {
     /* The boards changed size, so an older save keeps its album, lives and fast flights but starts its picture again. */
     if (!o && (o = JSON.parse(localStorage.getItem(OLD)))) Object.assign(o, { moves: [], stuck: false, help: false });
   } catch {}
-  if (o && (o.cells !== N || o.deal !== DEAL)) Object.assign(o, { moves: [], stuck: false, help: false });
+  if (o && (o.cells !== N || o.deal !== DEAL)) for (const m of o.moves || []) if (kindOf(m) && o.items) o.items[kindOf(m)]++;
+  if (o && (o.cells !== N || o.deal !== DEAL)) Object.assign(o, { used: 0, moves: [], stuck: false, help: false });
   if (o) Object.assign(sv, o, { cells: N, deal: DEAL }); look(); start(sv.n, true); requestAnimationFrame(t => { last = t; frame(t); });
 }
 boot();
