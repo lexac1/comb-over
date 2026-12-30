@@ -207,7 +207,7 @@ function along(t, d) {
 const { ramp, back, smooth } = ART;
 let pops = [], offs = [], ripple = null, pour = 0, hopped = [], leftOf = [];
 /* A bee sprite, one per wing position. */
-function sprite(c, pose) { const s = Math.max(.7, G.u / 12.6 * .8), x = c.getContext('2d'); c.width = c.height = 30 * s * G.dpr; c.w = 30 * s; x.scale(s * G.dpr, s * G.dpr); x.translate(15, 15); ART.bee(x, pose / (wings.length - 1)); }
+function sprite(c, pose) { const s = Math.max(.7, G.u / 12.6 * .8), x = c.getContext('2d'); c.width = c.height = 30 * s * G.dpr; c.w = 30 * s; x.scale(s * G.dpr, s * G.dpr); x.translate(15, 15); ART.bee(x, pose / (wings.length - 1), sv.look === 'dusk' ? '' : '#8d7c62'); }
 /* The comb is drawn once, then patched cell by cell. bare: the same plate with every cell empty. */
 function layer(c0 = comb, all = false) {
   if (!all) dirty = false; c0.width = cv.width; c0.height = cv.height; const c = c0.getContext('2d'), { W, u, r, top, plate } = G; c.scale(G.dpr, G.dpr);
@@ -444,7 +444,7 @@ function nextUp() {
   if (sv.mix) { const left = Array.from({ length: LAST }, (_, i) => i + 1).filter(n => n !== L.n && !sv.done.includes(n)); if (left.length) return left[Math.random() * left.length | 0]; }
   let n = L.n + 1; while (sv.done.includes(n)) n++; return n;
 }
-const SWATCH = { honey: ['#a9742b', '#0a4bff'], dusk: ['#1f1857', '#ff8a00'], orchard: ['#5d8a35', '#f5141d'] };
+const SWATCH = { honey: ['#f4ecdb', '#c9b07c'], dusk: ['#2a2a38', '#7c7c96'], orchard: ['#d4e2c0', '#7fa552'] };
 function menu() {
   rest(); $('looks').innerHTML = '';
   for (const k in LOOKS) { const b = document.createElement('button'); b.innerHTML = `<i style="background:${SWATCH[k][0]};border-color:${SWATCH[k][1]}"></i>${LOOKS[k]}`; b.setAttribute('aria-pressed', sv.look === k); b.onclick = () => { sv.look = k; look(); save(); menu(); }; $('looks').append(b); }
@@ -462,7 +462,7 @@ function menu() {
 const DUSK = { ...COL, blue: '#2f7dff', plum: '#c417a8', lilac: '#b768ff', soil: '#c9661a', leaf: '#12cf5a', poppy: '#ff2b2b', pink: '#ff6fc0' };
 function look() {
   document.documentElement.dataset.look = sv.look; const css = getComputedStyle(document.documentElement); for (const k of ['bg', 'tray', 'card', 'ink', 'slot', 'board', 'boardlip', 'hole', 'pick', 'tie']) V[k] = css.getPropertyValue('--' + k).trim();
-  document.querySelector('meta[name=theme-color]').content = V.bg; ART.dye(sv.look === 'dusk' ? DUSK : COL, ['cream', 'sky', 'gold'], V.tray); dirty = true;
+  document.querySelector('meta[name=theme-color]').content = V.bg; ART.dye(sv.look === 'dusk' ? DUSK : COL, ['cream', 'sky', 'gold'], V.tray); if (G.u) wings.forEach(sprite); dirty = true;
 }
 
 $('undo').onclick = undo; $('again').onclick = $('lagain').onclick = () => start(L.n);
