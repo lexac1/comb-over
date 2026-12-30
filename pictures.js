@@ -1,6 +1,6 @@
 /* Comb Over: the pictures. Each one is original and drawn as a formula.
    x and y run from -1 to 1, y downward; the function returns a colour name. */
-const COL = { gold: '#f4a71d', poppy: '#e2492f', blue: '#3f6fd8', leaf: '#3f9150', lilac: '#b48cf0', cream: '#fff3d2', plum: '#7a2f78', sky: '#79d2f0', pink: '#ff9cc0', soil: '#a0673a' };
+const COL = { gold: '#ffd400', poppy: '#f5141d', blue: '#0a4bff', leaf: '#00ad3f', lilac: '#a23bff', cream: '#ffffff', plum: '#5c0f8f', sky: '#19c8ff', pink: '#ff33a6', soil: '#a34c0c' };
 const KEYS = Object.keys(COL);
 const { abs, sin, cos, hypot, atan2, sqrt, floor } = Math;
 const E = (x, y, a, b, r, s = r) => ((x - a) / r) ** 2 + ((y - b) / s) ** 2 < 1;

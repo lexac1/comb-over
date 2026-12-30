@@ -154,10 +154,10 @@ function odds(L, cap = 9000) {
 const BASES = [{ name: 'Steady', look: .45, luck: .3 }, { name: 'Tricky', look: .16, luck: .06 }, { name: 'Wicked', look: .03, luck: .012 }];
 const aimOf = (n, base) => { const b = BASES[base], w = [1, 1.5, .7, 1.2, .5, 1.7, .8, .4][n % 8]; return n === 1 ? { look: 1, luck: .9, hooks: 5, ties: 0 } : { look: Math.min(.8, b.look * w), luck: b.luck * w, hooks: [4, 3, 5, 4, 3, 4, 5, 3][(n * 5 + base) % 8], ties: n === 2 ? 1 : 2 + n % 3 }; };
 
-/* Tied hives must sit in neighbouring stacks, level or one row apart, so you can see which two belong together. */
+/* Tied hives sit in different stacks, next door or further along, level or one row apart. */
 function sound(cols) {
   const at = {}; cols.forEach((c, i) => c.forEach((o, j) => { if (o.l) (at[o.l] ??= []).push([i, j]); }));
-  return cols.every(c => c.length > 2 && c.length < 8) && Object.values(at).every(p => p.length === 2 && Math.abs(p[0][0] - p[1][0]) === 1 && Math.abs(p[0][1] - p[1][1]) < 2);
+  return cols.every(c => c.length > 2 && c.length < 8) && Object.values(at).every(p => p.length === 2 && p[0][0] !== p[1][0] && Math.abs(p[0][1] - p[1][1]) < 2);
 }
 /* A first layout: play a winning game with a random bag of hives, then stack them in that order. */
 function deal(k, a, R) {
@@ -192,7 +192,7 @@ function brew(n, base, budget, hooks, salt = 0) {
         if (w < .4) { cols[i][j] = q; cols[x][y] = p; }
         else if (w < .6) { cols[i].splice(j, 1); cols[x].splice(at(cols[x].length + 1), 0, p); }
         else if (w < .8) { const same = cols.flat().filter(o => o.k === p.k && o !== p), o = same[at(same.length)], m = 1 + at(12); if (o && p.n - m > 3 && o.n + m < 70) { p.n -= m; o.n += m; } }
-        else { const o = cols[i + 1]?.[j + at(3) - 1]; if (p.l) { const l = p.l; for (const u of cols.flat()) if (u.l === l) delete u.l; } else if (o && !o.l) { const l = 1 + Math.max(0, ...cols.flat().map(u => u.l || 0)); p.l = o.l = l; } }
+        else { const far = R(), o = cols[i + (far < .5 ? 1 : far < .82 ? 2 : 3)]?.[j + at(3) - 1]; /* a tie reaches the next stack half the time, or one further along */ if (p.l) { const l = p.l; for (const u of cols.flat()) if (u.l === l) delete u.l; } else if (o && !o.l) { const l = 1 + Math.max(0, ...cols.flat().map(u => u.l || 0)); p.l = o.l = l; } }
       }
     }
     /* most: boards bigger than this are passed over, unless nothing smaller turns up. */

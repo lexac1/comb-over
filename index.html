@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Comb Over</title>
-<meta name="build" content="15354dda6e11">
+<meta name="build" content="d5ae0c306277">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffb300">
 <meta name="description" content="A relaxing bee puzzle. No ads, nothing to buy.">
 <link rel="icon" href="tab.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -10,69 +11,138 @@
 <meta property="og:title" content="Comb Over">
 <meta property="og:description" content="A relaxing bee puzzle. No ads, nothing to buy.">
 <meta property="og:image" content="https://lexac1.github.io/comb-over/icon-512.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <style>
-:root{--bg:#f8cf5a;--ink:#3a2412;--hill:#6da04a;--card:#fff6dc;--line:#3a2412;color-scheme:light}
-:root[data-look=dusk]{--bg:#66549a;--ink:#fff0c4;--hill:#4a7f8c;--card:#3a2c60;--line:#ffe9b0;color-scheme:dark}
-:root[data-look=orchard]{--bg:#f3b3ad;--ink:#40202b;--hill:#4b8c69;--card:#fff1ec;--line:#40202b}
+:root{--bg:#ffb300;--tray:#ff7f00;--card:#ffffff;--lip:#c97400;--ink:#2e1405;--sub:#7a3b00;--key:#ffd400;--keylip:#d19a00;--slot:#e08900;--board:#0a4bff;--boardlip:#0630a8;--hole:#0a1445;--tie:#2a1a3a;--well:#ffcb2e;--edge:none;--go:#008f35;--golip:#005e23;--pick:#0a4bff;--picklip:#0630a8;--red:#f5141d;color-scheme:light}
+:root[data-look=dusk]{--bg:#2408a0;--tray:#3a12c8;--card:#4c1fe0;--lip:#150463;--ink:#ffffff;--sub:#e0d6ff;--key:#6a3dff;--keylip:#2f0fa0;--slot:#17056e;--board:#ff8a00;--boardlip:#a85000;--hole:#120546;--tie:#ff8a00;--well:#1c0880;--pick:#ffd400;--picklip:#b88a00;color-scheme:dark}
+:root[data-look=orchard]{--bg:#a4e61e;--tray:#6fc400;--card:#ffffff;--lip:#5f9a00;--ink:#10300a;--sub:#2f5a00;--key:#c8f53c;--keylip:#8dbb14;--slot:#7cbf0c;--board:#f5141d;--boardlip:#a10a12;--hole:#420812;--tie:#ff8a00;--well:#b9ee34}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.35 "Baloo 2",ui-rounded,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
-header,footer{width:100%;max-width:560px;margin:auto;display:flex;align-items:center;gap:10px;padding:8px 14px;z-index:2}
-footer{gap:8px}
-h1{font-size:24px;line-height:1;margin:0;font-weight:800;flex:1;white-space:nowrap}
-#lv{font-size:15px;line-height:1.15;text-align:right}
-#lives{font-size:19px;font-weight:800;white-space:nowrap}
-button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;min-height:46px;padding:0 14px;cursor:pointer;touch-action:manipulation}
-button:focus-visible{outline:3px solid #3f6fd8;outline-offset:2px}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Fredoka,ui-rounded,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+header,footer{width:100%;max-width:560px;margin:auto;display:flex;align-items:center;z-index:2}
+header{gap:12px;padding:12px 16px 9px}
+/* The tray runs edge to edge under the tool keys. */
+footer{padding:12px 14px 10px;margin-top:-1px;background:var(--tray);box-shadow:0 0 0 100vmax var(--tray);clip-path:inset(0 -100vmax)}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--key);border:0;border-radius:16px;min-height:46px;padding:6px 14px;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 0 var(--keylip);margin-bottom:4px}
+button:focus-visible{outline:3px solid var(--pick);outline-offset:3px}
+button:active:not(:disabled){transform:translateY(4px);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
-button[aria-pressed=true]{background:var(--ink);color:var(--card)}
-button[hidden]{display:none}
-footer button{flex:1;padding:0 6px}
+button[aria-pressed=true]{background:var(--pick);color:#fff;box-shadow:0 4px 0 var(--picklip)}
+:root[data-look=dusk] button[aria-pressed=true]{color:#3a2412}
+[hidden]{display:none!important}
+.i{width:24px;height:24px;display:block;flex:none;fill:currentColor}.l{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+header>*{height:44px;background:var(--card);border-radius:22px;box-shadow:0 5px 0 var(--lip);display:flex;align-items:center;margin:0}
+#menu{width:48px;padding:0;min-height:0;border-radius:16px;justify-content:center;box-shadow:0 5px 0 var(--lip)}#menu:active{box-shadow:none;transform:translateY(5px)}
+#lv{flex:1;gap:12px;padding:0 9px 0 18px;font-size:19px;font-weight:700;white-space:nowrap}
+#track{flex:1;height:24px;border-radius:12px;background:var(--well);position:relative;overflow:hidden;font-size:14px;font-weight:600;line-height:25px;text-align:center}
+#bar{position:absolute;inset:0 auto 0 0;width:0;background:#12cf5a;border-radius:12px;transition:width .35s cubic-bezier(.2,1.3,.4,1)}#track.over #bar{background:#ff7f00}#mv{position:relative;color:var(--ink)}:root[data-look=dusk] #bar{background:#009a3a}:root[data-look=dusk] #track.over #bar{background:#a56a08}
+#lives{padding:0 16px 0 13px;gap:7px;font-size:19px;font-weight:700}#lives .i{color:var(--red)}
+.pop{animation:pop .4s cubic-bezier(.2,1.8,.4,1)}@keyframes pop{0%{scale:1}35%{scale:1.28}}
+footer button{flex:1;background:none;box-shadow:none;padding:0;margin:0;font-size:14px;line-height:1.2;display:grid;justify-items:center;gap:9px;border-radius:19px}
+footer button:active:not(:disabled){transform:none}
+footer b{width:min(64px,100% - 14px);height:50px;border-radius:18px;display:grid;place-items:center;position:relative;background:var(--f);box-shadow:0 5px 0 var(--d);color:var(--t);transition:transform .12s cubic-bezier(.2,2.2,.4,1),box-shadow .12s}
+footer b .i{width:30px;height:30px}
+footer button:disabled{opacity:1}footer button:disabled b{background:var(--slot);box-shadow:0 5px 0 var(--slot);color:var(--ink)}footer button:disabled .i{opacity:.4}
+footer button:active:not(:disabled) b{transform:translateY(5px);box-shadow:0 0 0 var(--d)}
+#undo{--f:#0a4bff;--d:#052c9c;--t:#fff}#hint{--f:#ffd400;--d:#b88a00;--t:#2e1405}#items{--f:#f5141d;--d:#990a10;--t:#fff}#again{--f:#a23bff;--d:#6414ad;--t:#fff}:root[data-look=dusk] #undo{--f:#2f7dff}
+#count{position:absolute;right:-9px;top:-8px;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:var(--red);color:#fff;font-size:14px;line-height:21px;border:2.5px solid var(--tray);text-align:center;font-weight:700}
 main{position:relative}
+/* A lost picture dims the bars along with the board. */
+main::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:0 0 0 100vmax #2b122673}body[data-end=lose] main{z-index:3}body[data-end=lose] main::after{opacity:1;transition:opacity .68s linear}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
-#taps button{position:absolute;background:none;border-color:transparent;border-radius:18px;padding:0;opacity:1;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
-#say{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;width:max-content;max-width:96%;text-align:center;pointer-events:none;font-size:15px;line-height:1.3;padding:2px 14px;border-radius:12px;background:var(--card);color:var(--ink)}
-#say:empty{display:none}
-dialog{border:2px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);padding:20px;width:min(92vw,400px);max-height:88vh;overflow:auto;text-align:center}
-dialog::backdrop{background:#0006}
-@media(prefers-reduced-motion:no-preference){dialog[open]{animation:rise .38s cubic-bezier(.2,1.4,.4,1)}@keyframes rise{from{transform:translateY(60px) scale(.9);opacity:0}}}
-dialog h2{font-size:28px;line-height:1.1;margin:4px 0 8px;font-weight:800}
-dialog p{margin:0 0 14px}
-.row{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}.row button{flex:1}
-#stars{font-size:38px;line-height:1.1;letter-spacing:4px;margin-bottom:6px}summary{min-height:46px;display:grid;place-items:center;cursor:pointer;margin-top:10px;text-decoration:underline}#kit{display:grid;gap:8px}#kit button{padding:8px 12px;line-height:1.25}#wg:empty{display:none}.lab{text-align:left;margin:14px 0 0}#jump{align-items:center}#num{font:inherit;color:var(--ink);background:none;border:2px solid var(--line);border-radius:14px;min-height:46px;width:88px;padding:0 10px;text-align:center}#later:empty{display:none}
-#album{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
-#album button{height:auto;padding:4px;font-size:14px}#album canvas,#winpic{width:100%;display:block}
-#winpic{max-width:240px;margin:0 auto 10px}
+#taps button{position:absolute;background:none;box-shadow:none;border-radius:20px;padding:0;margin:0;opacity:1;touch-action:none}#taps button:active{transform:none}
+/* Messages drop in over the top of the picture, so they never cover the hives. */
+#say{position:absolute;left:50%;top:-6px;width:max-content;max-width:92%;text-align:center;pointer-events:none;font-size:16px;font-weight:600;line-height:1.25;padding:9px 18px;border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 4px 0 var(--lip);transform:translate(-50%,-140%);opacity:0;transition:transform .32s cubic-bezier(.3,1.5,.5,1),opacity .2s;z-index:1}
+#say.up{transform:translate(-50%,0);opacity:1}
+dialog{border:0;border-radius:30px;background:var(--card);color:var(--ink);padding:24px 20px 22px;width:min(92vw,400px);max-height:88vh;overflow:auto;text-align:center;box-shadow:0 7px 0 var(--lip);overscroll-behavior:contain}
+dialog::backdrop{background:#3a1d0c8c}
+dialog h1,dialog h2{font-size:28px;line-height:1.1;margin:0 0 10px;font-weight:700;outline:none}
+dialog p{margin:0 0 16px;text-wrap:pretty}
+.row{display:flex;gap:10px;margin:10px 0;flex-wrap:wrap}.row button{flex:1}
+.go{background:var(--go);color:#fff;box-shadow:0 6px 0 var(--golip);font-size:22px;font-weight:700;min-height:58px;border-radius:29px;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-bottom:6px}.go .i{stroke-width:4}
+.go:active:not(:disabled){transform:translateY(6px)}
+.big{width:84px;height:84px;border-radius:50%;background:var(--key);display:grid;place-items:center;margin:0 auto 14px;color:var(--red)}.big .i{width:46px;height:46px}
+/* Items */
+#kit{display:grid;gap:12px;margin:0 0 14px}
+#kit button{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:12px;text-align:left;padding:11px 14px 11px 11px;font-weight:500;font-size:15px;line-height:1.3;border-radius:20px}
+#kit b{font-size:17px;font-weight:700;display:block}.disc{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;color:#fff}.disc .i{width:28px;height:28px}.num{font-size:19px;font-weight:700}
+/* Menu */
+#x{position:absolute;right:16px;top:16px;width:42px;min-height:42px;padding:0;border-radius:21px;display:grid;place-items:center}
+#tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 6px}#tally span{background:var(--key);border-radius:18px;padding:11px 4px 9px;font-size:14px;line-height:1.25;color:var(--sub)}#tally b{display:block;font-size:22px;line-height:1.15;font-weight:700;color:var(--ink)}
+.lab{text-align:left;margin:22px 0 0;font-weight:700;font-size:17px}
+#jump{align-items:center}#num{font:inherit;font-weight:700;font-size:18px;color:var(--ink);background:var(--well);border:0;border-radius:16px;min-height:46px;width:92px;padding:0 10px;text-align:center;-webkit-user-select:auto;user-select:auto}#num:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+#later{font-size:15px;color:var(--sub)}#later:empty{display:none}
+#looks button{display:grid;justify-items:center;gap:5px;padding:9px 6px 7px}#looks i{width:34px;height:18px;border-radius:9px;border:4px solid}
+#album{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+#album button{height:auto;padding:6px 6px 4px;font-size:14px;line-height:1.3;border-radius:16px}#album canvas{width:100%;display:block;border-radius:10px}#album .i{width:13px;height:13px;display:inline-block;color:#ff7f00;vertical-align:-1px}
+summary{min-height:46px;display:grid;place-items:center;cursor:pointer;margin-top:16px;font-weight:600;text-decoration:underline;text-underline-offset:3px}details p{text-align:left}
+/* The win screen fills the phone: a framed picture, stars, points and what was earned. */
+#win{position:fixed;left:0;top:0;margin:0;width:100vw;height:100vh;width:100dvw;height:100dvh;max-width:none;max-height:none;border-radius:0;box-shadow:none;padding:0;background:var(--bg);overflow:hidden;container-type:size}
+#win::backdrop{background:none}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sheet>*{flex:none}.sheet{position:relative;height:100%;width:min(100%,430px);margin:auto;padding:3cqh 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.8cqh}
+.frame{background:var(--card);border-radius:28px;box-shadow:0 8px 0 var(--lip);padding:14px 14px 10px;width:var(--fit,330px);max-width:80cqw;flex:none;rotate:-2deg}
+#winpic{width:100%;display:block}.frame h2{margin:8px 0 2px;font-size:clamp(22px,3.6cqh,30px)}
+#stars{display:flex;justify-content:center;align-items:flex-end;margin-top:1cqh}#stars svg{width:min(23cqw,11cqh,88px);height:auto;overflow:visible}#stars svg:nth-child(1){rotate:-10deg;margin-right:-2px}#stars svg:nth-child(2){width:min(28cqw,13.400cqh,108px);margin-bottom:1.4cqh}#stars svg:nth-child(3){rotate:10deg;margin-left:-2px}
+#stars .off{fill:var(--slot);stroke:var(--slot)}#stars .on{transform-origin:12px 12px}
+#pts{font-size:clamp(28px,4.6cqh,38px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}#wp{margin:0;color:var(--ink);font-weight:500}
+#wg{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}#wg:empty{display:none}
+/* Very short phones: one-line title, smaller stars and rewards, so the picture keeps its size. */
+@container (max-height:560px){.sheet{gap:6px;padding:8px 16px 14px}.frame{padding:9px 9px 6px;border-radius:20px}.frame h2{font-size:18px;margin:4px 0 0;white-space:nowrap}#stars svg{width:44px}#stars svg:nth-child(2){width:56px;margin-bottom:5px}#pts{font-size:24px}#wp{font-size:14px}#wg{gap:6px}#wg .chip{font-size:13px;padding:3px 10px 3px 4px}#win .go{padding-block:10px}}
+.chip{display:flex;align-items:center;gap:9px;background:var(--card);border-radius:18px;box-shadow:0 5px 0 var(--lip);padding:7px 15px 7px 8px;font-weight:600;font-size:15px;margin-bottom:4px}.chip .disc{width:32px;height:32px;border-radius:50%;font-weight:700;font-size:16px}.chip .i{width:20px;height:20px}
+#win .go{width:min(100%,310px);margin-top:1cqh}
+@media(prefers-reduced-motion:no-preference){
+dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes rise{from{transform:translateY(70px) scale(.92);opacity:0}}
+#win[open] .frame{animation:card .5s cubic-bezier(.2,1.6,.4,1) both}@keyframes card{from{scale:0;rotate:-16deg}}
+#win[open] .on{animation:slam .42s cubic-bezier(.3,.6,.3,1) both;animation-delay:calc(.55s + var(--i)*.28s)}@keyframes slam{0%{scale:2.5;opacity:0}40%{scale:.84;opacity:1}65%{scale:1.1}100%{scale:1}}
+#win[open] .chip{animation:chip .36s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(1.7s + var(--i)*.12s)}@keyframes chip{from{scale:0}}
+#next{animation:chip .4s cubic-bezier(.2,1.6,.4,1) both;animation-delay:.9s}}
 /* A phone on its side: Safari cannot be told to stay upright, so the page is turned back and the game stays put on the phone. game.js sets data-turn. */
 :root[data-turn]{overflow:hidden}
 :root[data-turn] body{position:fixed;left:0;top:0;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0}
 :root[data-turn=left] body{transform:rotate(-90deg) translateX(-100%)}
 :root[data-turn=right] body{transform:rotate(90deg) translateY(-100%)}
 :root[data-turn] dialog{width:min(92vh,400px);max-height:88vw}
+:root[data-turn] #win{width:100dvh;height:100dvw;max-height:none;left:calc(50dvw - 50dvh);top:calc(50dvh - 50dvw)}
 :root[data-turn=left] dialog{rotate:-90deg}
 :root[data-turn=right] dialog{rotate:90deg}
-</style></head><body>
-<header><h1>Comb Over</h1><span id="lv"></span><span id="lives" role="img"></span><button id="menu">Menu</button></header>
+</style></head><body ontouchstart="">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 4.5 4 9l4.5 4.5M4.6 9h9.9a5.2 5.2 0 0 1 0 10.4H9"/></symbol>
+<symbol id="i-again" viewBox="0 0 24 24"><path d="M19.4 12.6a7.5 7.5 0 1 1-2-5.8M19.8 3.6v4.6h-4.6"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 19V5.5M4 9.5l4-4 4 4M16 5v13.5M12.5 14.5l3.5 4 4-4"/></symbol>
+<symbol id="i-hook" viewBox="0 0 24 24"><path d="M12 3v8.5a4.5 4.5 0 1 1-4.5 4.5M17.5 5.5h4M19.5 3.5v4"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M12 2.4a7 7 0 0 0-4.3 12.5c.8.7 1.2 1.4 1.2 2.4h6.2c0-1 .4-1.7 1.2-2.4A7 7 0 0 0 12 2.4zM9.4 18.7h5.2v.8a2.6 2.6 0 0 1-5.2 0z"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 8.2V7a4 4 0 0 1 8 0v1.2h2.3c.8 0 1.4.6 1.5 1.3l.9 9.4c.1 1.1-.7 2-1.8 2H5.1c-1.1 0-1.9-.9-1.8-2l.9-9.4c.1-.7.7-1.3 1.5-1.3zm1.9 0h4.2V7a2.1 2.1 0 0 0-4.2 0z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.6C5.6 16.2 2.8 12.6 2.8 8.9c0-3 2.2-5 4.8-5 1.8 0 3.4 1 4.4 2.7 1-1.7 2.6-2.7 4.4-2.7 2.6 0 4.8 2 4.8 5 0 3.7-2.8 7.3-9.2 11.7z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14 2.5 4.5 13.6h6L9.5 21.5 19.5 10h-6.3z"/></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 7.5l4.7 3.6L12 4.5l4.3 6.6L21 7.5l-1.9 11.3H4.9z"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path stroke-width="3" stroke-linejoin="round" stroke="currentColor" d="m12 4 2.5 5.2 5.7.8-4.2 4 1.1 5.7-5.1-2.8-5.1 2.8L8 14l-4.2-4 5.7-.8z"/></symbol>
+</defs></svg>
+<header><button id="menu" aria-label="Pause and menu"><svg class="i l"><use href="#i-pause"/></svg></button><div id="lv"><span id="ln"></span><div id="track"><div id="bar"></div><span id="mv"></span></div></div><div id="lives" role="img"><svg class="i"><use href="#i-heart"/></svg><span id="ls"></span></div></header>
 <main><canvas id="c" aria-hidden="true"></canvas><div id="taps"></div><div id="say" role="status"></div></main>
-<footer><button id="undo">Undo</button><button id="hint">Hint</button><button id="items">Items</button><button id="again">Restart</button></footer>
-<dialog id="win"><canvas id="winpic" width="480" height="480"></canvas><h2 id="wt"></h2><div id="stars" role="img"></div><p id="wp"></p><p id="wg"></p><div class="row"><button id="next">Next picture</button></div></dialog>
-<dialog id="lose"><h2>The hooks are blocked</h2><p>The hives on them have nothing left within reach, and no other hive can leave.</p><p id="lp"></p><div class="row"><button id="lundo">Undo one move</button><button id="lagain">Restart</button><button id="lalbum">Finished pictures</button></div></dialog>
-<dialog id="bag"><h2 id="bt"></h2><p id="bp"></p><div id="kit"></div><div class="row"><button id="bshut">Close</button></div></dialog>
-<dialog id="opts"><h2>Menu</h2>
-<p id="tally"></p>
+<footer><button id="undo"><b><svg class="i l"><use href="#i-undo"/></svg></b>Undo</button><button id="hint"><b><svg class="i"><use href="#i-bulb"/></svg></b>Hint</button><button id="items"><b><svg class="i"><use href="#i-bag"/></svg><span id="count"></span></b>Items</button><button id="again"><b><svg class="i l"><use href="#i-again"/></svg></b>Restart</button></footer>
+<dialog id="win"><div class="sheet"><div class="frame"><canvas id="winpic" width="720" height="650"></canvas><h2 id="wt" tabindex="-1" autofocus></h2></div><div id="stars" role="img"></div><div id="pts"></div><p id="wp"></p><div id="wg"></div><button id="next" class="go">Next level<svg class="i l"><use href="#i-next"/></svg></button></div><canvas id="fx" aria-hidden="true"></canvas></dialog>
+<dialog id="lose"><div class="big"><svg class="i"><use href="#i-heart"/></svg></div><h2 tabindex="-1" autofocus>The hooks are blocked</h2><p>The hives on them have nothing left within reach, and no other hive can leave.</p><p id="lp"></p><button id="lundo" class="go">Undo one move</button><div class="row" style="margin-top:16px"><button id="lagain">Restart</button><button id="lalbum">Finished pictures</button></div></dialog>
+<dialog id="bag"><h2 id="bt" tabindex="-1" autofocus></h2><p id="bp"></p><div id="kit"></div><button id="bshut" class="go">Close</button></dialog>
+<dialog id="opts"><button id="x" aria-label="Close the menu"><svg class="i l"><use href="#i-close"/></svg></button><h1 tabindex="-1" autofocus>Comb Over</h1>
+<div id="tally"></div>
 <div class="lab">Difficulty</div><div class="row" id="bases"></div>
-<div class="lab">Pictures</div><form class="row" id="jump"><label for="num">Go to picture</label><input id="num" type="number" inputmode="numeric" min="1" max="9999"><button>Go</button></form>
+<div class="lab">Levels</div><form class="row" id="jump"><label for="num">Go to level</label><input id="num" type="number" inputmode="numeric" min="1" max="9999"><button>Go</button></form>
 <div class="row"><button id="mix"></button><button id="skip"></button></div><p id="later" role="status"></p>
 <div class="lab">Look</div><div class="row" id="looks"></div>
 <div class="row"><button id="snd"></button><button id="mk"></button></div>
 <div class="lab" id="al">Finished pictures</div><div id="album"></div>
-<details><summary>How to play</summary><p>Tap a hive to hang it on a free hook. Its bees gather cells of its colour that they can reach. A full hive leaves; one that is still waiting blocks its hook. Two hives joined by a strap leave together, so both must be at the front and they need two free hooks.</p><p>Tap a colour in the picture to count it. Ringed cells are within reach now.</p>
-<p>Every picture can be won. Stars are for not wasting moves: undone taps and power-ups count, and a hint costs a star. Three stars earn a fast flight.</p><p>Getting stuck costs a life and ends your streak. Every third win earns a life, and one comes back every 20 minutes. Three wins in a row earn a power-up; ten earn a Queen bee and 1,000 points.</p></details>
-<div class="row"><button id="shut">Back to the bees</button></div></dialog>
-<script src="pictures.js?v=f74c10dc"></script>
+<details><summary>How to play</summary><p>Tap a hive to hang it on a free hook. Its bees gather cells of its colour that they can reach. A full hive flies off; one that is still waiting blocks its hook. Two hives joined by a vine, with the same blossom on each, leave together, so both must be at the front and they need two free hooks.</p><p>Tap a colour in the picture to count it. Ringed cells are within reach now.</p>
+<p>Every level can be won. Stars are for not wasting moves: undone taps and power-ups count, and a hint costs a star. Three stars earn a fast flight.</p><p>Getting stuck costs a life and ends your streak. Every third win earns a life, and one comes back every 20 minutes. Three wins in a row earn a power-up; ten earn a Queen bee and 1,000 points.</p></details>
+<div class="row"><button id="shut" class="go">Keep playing</button></div></dialog>
+<script src="pictures.js?v=f1dc70ba"></script>
 <script src="invent.js?v=1a624f99"></script>
-<script src="deals.js?v=a5390732"></script>
-<script src="rules.js?v=a96371ab"></script>
-<script src="game.js?v=ace059c6"></script>
+<script src="deals.js?v=05a4c130"></script>
+<script src="rules.js?v=5c9f52ed"></script>
+<script src="art.js?v=1fb5e403"></script>
+<script src="game.js?v=6d5c900a"></script>
 </body></html>

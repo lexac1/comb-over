@@ -3,17 +3,18 @@
 const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const NAMES = { gold: 'Gold', poppy: 'Red', blue: 'Blue', leaf: 'Green', lilac: 'Lilac', cream: 'Cream', plum: 'Plum', sky: 'Sky blue', pink: 'Pink', soil: 'Brown' };
-const LOOKS = { honey: 'Honey', dusk: 'Dusk', orchard: 'Orchard' }, INK = '#3a2412', WAX = '#c98a2b', FRAME = '#7a4a17', HOLE = '#2e1b0c', STRAP = ['#ffffff', '#c8f53c', '#12d6c0', '#ff7a1a', '#8a8f98'];
+const LOOKS = { honey: 'Honey', dusk: 'Dusk', orchard: 'Orchard' }, INK = '#3a2016', LEAF = '#12cf5a', LEAF2 = '#009a3a', STRAP = ['#ffffff', '#c6ff1a', '#00f0d0', 'tie', '#8f97a6'];
 /* PACE: picture widths a bee flies per second. */
 const MAX = 5, REST = 20 * 60e3, PACE = .38, FAST = 3.5, RUSH = 6, LAST = 200, KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
-const DEAL = 3; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
+const DEAL = 4; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
 const sv = { cells: N, deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, mk: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false, base: 1, now: 1, mix: false, used: 0, wins: 0, streak: 0, pts: 0, best: {}, stars: {}, items: { swap: 1, hook: 0, queen: 0 } };
 /* used: taps on this picture, undone ones too. wins: every third earns a life. best and stars: the top score and rating per picture. */
 /* base: the difficulty chosen in the menu. now: the one this picture was dealt with. mix: next pictures come in any order. */
 /* hung: the hive you see on each hook. seat: which of those hives each hook in the rules means. by: the hive whose bee is after a cell. */
 let L, S, G = {}, bees = [], hung = [], seat = [], gone = [], by = [], puffs = [], petals = [], clock = 0, last = 0, over = null, glow = -1, pulse = [0, 0], shake = [-1, 0], dirty = true, toned = 0, ac;
-const comb = document.createElement('canvas'), wings = [0, 1].map(() => document.createElement('canvas'));
+const comb = document.createElement('canvas'), wings = [0, 1, 2].map(() => document.createElement('canvas'));
+let V = {}; /* the look's colours, read from the page's styles */
 
 /* Lives and fast flights are earned or waited for. Nothing is for sale. */
 function rest() { while (sv.lives < MAX && Date.now() - sv.at >= REST) { sv.lives++; sv.at += REST; } }
@@ -24,19 +25,22 @@ const wait = () => { const m = Math.max(0, REST - (Date.now() - sv.at)); return 
 const replayed = () => sv.done.includes(L.n);
 /* data-* on the body is for the play tests: cells left, which hooks are taken, how it ended. */
 const save = () => { Object.assign(document.body.dataset, { left: S.left, hung: hung.map(h => h ? 1 : 0).join('') }); try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
-const say = t => { $('say').textContent = t; };
+/* A message drops in over the picture and leaves by itself. Asked to choose a hive, it stays until you do. k: dress it in that colour. */
+let quiet = 0;
+const say = (t, k) => { const e = $('say'); e.textContent = t; e.style.cssText = k === undefined ? '' : `background:${ART.face(k)};color:${ART.ink(k)};box-shadow:0 4px 0 ${ART.lip(k)}`; e.classList.toggle('up', !!t); clearTimeout(quiet); if (t && !armed) quiet = setTimeout(() => e.classList.remove('up'), 2600 + t.length * 30); };
 
+let L0 = '';
 function start(n, keep) {
   if (!keep) { sv.now = sv.base; sv.used = 0; refund(sv.moves); }
   L = level(n, sv.now);
   if (!keep) { sv.moves = []; sv.help = sv.stuck = false; if (n !== sv.n) sv.fastOn = false; }
-  sv.n = n;
+  const other = !L0 || L0 !== n + '/' + sv.now; L0 = n + '/' + sv.now; sv.n = n;
   try { S = replay(L, sv.moves); } catch { sv.moves = []; S = replay(L, []); }
   document.querySelectorAll('dialog[open]').forEach(x => x.close());
   $('taps').innerHTML = '';
   L.cols.forEach((_, i) => { const b = document.createElement('button'); b.id = 't' + i; b.onpointerdown = e => { if (e.button) return; e.preventDefault(); press(i); }; b.onclick = e => { if (!e.detail) press(i); }; $('taps').append(b); }); /* touch counts at once, so a sliding finger can't lose it; click is for keyboards */
-  say(n === 1 && !keep ? 'Tap a hive to send its bees out' : L.name + ': ' + L.hooks + ' hooks');
-  snap(); size(); save(); renew();
+  say(n === 1 && !keep ? 'Tap a hive to send its bees out' : `${L.name}: ${L.tag}, ${L.hooks} hooks`);
+  snap(); size(); if (other && !sv.moves.length && !calm) { layer(bare, true); pour = performance.now(); } save(); renew();
 }
 
 /* Newer versions: look for one on opening, on coming back and after a win. Reload only on a picture with no taps yet, so nothing is interrupted. */
@@ -61,33 +65,35 @@ function renew() {
 document.addEventListener('visibilitychange', check); addEventListener('pageshow', check); setInterval(check, 10 * 60e3);
 /* Put the screen in step with the rules, with no bees in the air. */
 function snap() {
-  bees = []; puffs = []; petals = []; over = null; glow = -1; armed = ''; offered = -1; dirty = true; look4.k = -1; document.body.dataset.end = '';
-  gone = Array.from(S.k, v => v < 0); by = Array(N).fill(null);
+  bees = []; puffs = []; petals = []; pops = []; offs = []; hopped = []; ripple = null; pour = 0; over = null; glow = -1; armed = ''; offered = -1; dirty = true; look4.k = -1; document.body.dataset.end = '';
+  gone = Array.from(S.k, v => v < 0); leftOf = KEYS.map((_, k) => L.k.reduce((t, v, i) => t + (v === k && !gone[i]), 0)); by = Array(N).fill(null);
   seat = S.hooks.map(h => h && { k: h.k, cap: h.n, got: 0, todo: [], in: true, ready: 0 }); hung = seat.slice(); refresh();
 }
+const bump = e => { e.classList.remove('pop'); void e.getBoundingClientRect(); e.classList.add('pop'); };
 function refresh() {
   rest();
   $('undo').disabled = !sv.moves.length;
-  $('lv').innerHTML = `${L.n} · ${L.tag}<br>Move ${sv.used} of ${parOf(L)}`;
-  $('items').textContent = 'Items ' + (sv.fast + sv.items.swap + sv.items.hook + sv.items.queen);
-  $('lives').textContent = '♥ ' + sv.lives; $('lives').setAttribute('aria-label', sv.lives + ' lives');
+  const par = parOf(L), all = L.cols.flat().length, up = all - S.cols.flat().length, n = sv.fast + sv.items.swap + sv.items.hook + sv.items.queen;
+  $('ln').textContent = 'Level ' + L.n; $('mv').textContent = sv.used + '/' + par; $('bar').style.width = up ? `max(24px,${100 * up / all}%)` : 0; $('track').classList.toggle('over', sv.used > par); $('lv').setAttribute('aria-label', `Level ${L.n}, ${L.tag}. ${sv.used} moves, best possible ${par}`);
+  if ($('count').textContent !== '' + n) { if ($('count').textContent) bump($('count')); $('count').textContent = n; } $('count').hidden = !n;
+  if ($('ls').textContent !== '' + sv.lives) { if ($('ls').textContent) bump($('lives').firstElementChild); $('ls').textContent = sv.lives; } $('lives').setAttribute('aria-label', sv.lives + ' lives');
   S.cols.forEach((c, i) => { const b = $('t' + i); b.disabled = !c.length; b.setAttribute('aria-label', c.length ? `Stack ${i + 1}: ${KEYS[c[0].k]} hive, ${c[0].n} cells` : `Stack ${i + 1}: empty`); });
 }
 function press(i) {
-  if (!S.cols[i].length || over) return;
+  if (!S.cols[i].length || over) return; pour = 0;
   if (armed === 'swap') {
     armed = ''; if (S.cols[i].length < 2) return say('That stack has only one hive');
-    spendItem('swap', SWAP + i); tone(520, .07); return say('Swapped');
+    spendItem('swap', SWAP + i); hopped[i] = last; tone(520, .07); return say('Swapped');
   }
   armed = '';
   /* A hook is free only once you can see it is: a hive keeps it until its last bee is home. */
   const empty = hung.flatMap((h, j) => h ? [] : [j]), tied = S.cols[i][0].l;
   if (!can(S, i) || empty.length < (tied ? 2 : 1)) {
     shake = [i, performance.now()]; if (tied) pulse = [tied, performance.now()]; tone(150, .1);
-    return say(tied && mate(S, i) < 0 ? 'It is strapped to a hive further back' : tied ? 'A strapped pair needs two free hooks' : 'Every hook is full');
+    return say(tied && mate(S, i) < 0 ? 'Its vine is tied to a hive further back' : tied ? 'A tied pair needs two free hooks' : 'Every hook is full');
   }
   glow = -1; sv.moves.push(i); sv.used++; const log = [], came = []; tap(S, i, log);
-  for (const e of log) if (e.t === 'enter') { const j = empty.shift(), h = { k: e.k, cap: e.n, got: 0, todo: [], in: false, ready: 0, ...stackPos(e.col) }; hung[j] = seat[e.h] = h; came.push(h); } else seat[e.h].todo.push(e.cell);
+  for (const e of log) if (e.t === 'enter') { const j = empty.shift(), h = { k: e.k, cap: e.n, got: 0, todo: [], in: false, ready: 0, fly: 0, col: e.col }; hopped[e.col] = last; hung[j] = seat[e.h] = h; came.push(h); } else seat[e.h].todo.push(e.cell);
   say(rush() ? 'That wins it. Everyone home!' : came.every(h => h.todo.length) ? '' : 'Nothing in reach yet, so it waits'); tone(330, .08); refresh(); save();
 }
 /* The last hive is up and every cell has a bee to fetch it: the win is certain, so the rest runs by quickly. */
@@ -110,12 +116,14 @@ function crown(j) {
   armed = ''; for (const e of spendItem('queen', QUEEN + r)) if (e.t === 'take') { wipe(e.cell); h.cap--; const p = spotPos(e.cell); puffs.push({ ...p, k: h.k, t: 0, s: .3 }); } else seat[e.h].todo.push(e.cell);
   [523, 659, 880, 1046].forEach((n, i) => setTimeout(() => tone(n, .06), i * 80)); say('The Queen filled it'); if (h.got >= h.cap) leave(h); save();
 }
-function leave(h) { const j = hung.indexOf(h); hung[j] = null; puffs.push({ ...hookPos(j), k: h.k, t: 0 }); tone(1046, .06); }
+function leave(h) { const j = hung.indexOf(h); hung[j] = null; offs.push({ j, k: h.k, t: last }); tone(1046, .06); setTimeout(() => tone(1318, .05), 90); }
+/* An icon from the page's set. 'l' after the name: drawn as a line. */
+const pic = n => { const [i, l] = n.split(' '); return `<svg class="i ${l || ''}" aria-hidden="true"><use href="#i-${i}"/></svg>`; };
 function bag(stuck) {
   $('bt').textContent = stuck ? 'The hooks are blocked' : 'Items'; $('bp').textContent = stuck ? 'One of these could still save it. Close this and it costs a life.' : `Three wins in a row without losing a life earn a power-up, ten earn a Queen bee. Your streak is ${sv.streak}.`;
   $('kit').innerHTML = '';
   for (const [k, name, what, n, off] of [['swap', 'Swap', 'Trade the front two hives of a stack', sv.items.swap, !S.cols.some(c => c.length > 1)], ['hook', 'Spare hook', 'One more hook for this picture', sv.items.hook, S.hooks.length > 5], ['queen', 'Queen bee', 'Fills one waiting hive with cells from anywhere, even walled in', sv.items.queen, !S.hooks.some(h => h)], ['fast', 'Fast flight', 'Bees fly faster for this picture', sv.fast, sv.fastOn || stuck]]) {
-    const b = document.createElement('button'); b.innerHTML = `<b>${name} × ${n}</b><br>${what}`; b.disabled = !n || off; b.onclick = () => useItem(k); $('kit').append(b);
+    const b = document.createElement('button'), [ic, f] = { swap: ['swap l', '#0a4bff'], hook: ['hook l', '#ff7f00'], queen: ['crown', '#a23bff'], fast: ['bolt', '#f5141d'] }[k]; b.innerHTML = `<span class="disc" style="background:${f}">${pic(ic)}</span><span><b>${name}</b>${what}</span><span class="num">×${n}</span>`; b.disabled = !n || off; b.onclick = () => useItem(k); $('kit').append(b);
   }
   $('bag').showModal();
 }
@@ -146,22 +154,22 @@ function local(e) {
   return t === 'left' ? [b.bottom - e.clientY, e.clientX - b.left] : t === 'right' ? [e.clientY - b.top, b.right - e.clientX] : [e.clientX - b.left, e.clientY - b.top];
 }
 
-/* Sizes: the picture takes about 90% of the width so its cells can be counted; hives are about 13% of the width, four across. */
+/* Sizes: the picture's plate takes about 92% of the width; stacks are four across; everything shrinks together on a short screen. */
 function size() {
   const dpr = Math.min(devicePixelRatio || 1, 3), W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const pw = Math.min(W, 520), deep = Math.max(...L.cols.map(c => c.length)), pic = Math.min(pw * .84, H * .46), hk = Math.min(96, H * .14);
-  const room = H - pic - hk - 46, row = Math.min(pw * .135, room / deep), spare = Math.max(0, room - row * deep), u = Math.min(pw * .9 / (NC + .5), (pic - 18) / ((NR - 1) * .866 + 1.16));
-  const s = Math.min(pw * .13 / 54, row * 1.16 / 50), top = 6 + spare * .2;
-  G = { W, H, pw, u, row, s, dpr, hk, px: W / 2 - u * MX, py: top + 9 + u * .58, hy: top + pic + 2, sy: top + pic + hk + 8 + spare * .15, cw: Math.min(pw * .2, s * 54 * 1.35), V: pw * PACE / 1000 };
-  L.cols.forEach((_, i) => { const p = stackPos(i); Object.assign($('t' + i).style, { left: p.x - G.cw / 2 + 'px', top: G.sy - 2 + 'px', width: G.cw + 'px', height: row * deep + 4 + 'px' }); });
+  const pw = Math.min(W, 520), deep = Math.max(...L.cols.map(c => c.length)), u = Math.min(pw * .92 / 28.6, H * .475 / 26.3), plate = 25.8 * u, need = 169 + (deep - 1) * 25.5;
+  const s = Math.min(pw / 390, Math.max(.6, (H - plate - 15) / need)), spare = Math.max(0, H - plate - 15 - need * s), top = 8 + spare * .15, bar = top + plate + 5 + 10 * s + spare * .15, hy = bar + 49 * s, tray = hy + 48 * s + spare * .2;
+  G = { W, H, pw, u, s, dpr, top, plate, bar, hy, tray, row: Math.min(25.5 * s, (H - tray - 80 * s) / (deep - 1)), px: W / 2 - u * MX, py: top + plate / 2 - MY * u * .866, sy: tray + 41 * s, cw: Math.min(pw * .215, 106 * s), r: u * .577, V: pw * PACE / 1000 };
+  L.cols.forEach((_, i) => { const p = stackPos(i); Object.assign($('t' + i).style, { left: p.x - G.cw / 2 + 'px', top: G.sy - 34 * s + 'px', width: G.cw + 'px', height: 80 * s + G.row * (deep - 1) + 'px' }); });
   wings.forEach(sprite); dirty = true;
 }
 const spotPos = i => ({ x: G.px + SPOTS[i].x * G.u, y: G.py + SPOTS[i].y * G.u * .866 });
-const hookPos = h => ({ x: G.W / 2 + Math.min(G.pw * .185, 110, G.pw * .84 / Math.max(1, hung.length - 1)) * (h - (hung.length - 1) / 2), y: G.hy + G.hk * .58 });
-const stackPos = i => ({ x: G.W / 2 + G.cw * (i - 1.5), y: G.sy + 26 * G.s });
+const hookGap = () => Math.min(G.pw * .215, G.pw * .9 / Math.max(1, hung.length)), hookSize = () => Math.min(G.s, hookGap() / 60);
+const hookPos = h => ({ x: G.W / 2 + hookGap() * (h - (hung.length - 1) / 2), y: G.hy });
+const stackPos = i => ({ x: G.W / 2 + G.cw * (i - 1.5), y: G.sy }), rowPos = j => G.sy + (j ? 17 * G.s + j * G.row : 0);
 
-/* A bee's trail: up from its hook, along the wax rim, then through opened cells to the nearest cell in want. */
+/* A bee's trail: up from its hook, along the rim, then through opened cells to the nearest cell in want. */
 function trail(j, h, want) {
   const p = hookPos(j); let from = N, best = 1e9;
   for (let i = N; i < SPOTS.length; i++) if (SPOTS[i].r === NR) { const e = Math.abs(spotPos(i).x - p.x); if (e < best) { best = e; from = i; } }
@@ -184,62 +192,34 @@ function along(t, d) {
   return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, a: Math.atan2(b.y - a.y, b.x - a.x) };
 }
 
-/* Drawing */
-const light = k => ['cream', 'sky', 'gold', 'pink'].includes(KEYS[k]), colour = k => COL[KEYS[k]];
-function hex(x, y, r, f, c = g) { c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + Math.PI / 6; c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); c.fillStyle = f; c.fill(); }
-/* One mark per colour, on the hives and scattered through the comb. */
-function mark(k, x, y, r, c = g) {
-  c.strokeStyle = c.fillStyle = light(k) ? '#3a241277' : '#ffffff99'; c.lineWidth = Math.max(1.3, r * .3); c.beginPath();
-  const lines = a => { for (const [x1, y1, x2, y2] of a) { c.moveTo(x + r * x1, y + r * y1); c.lineTo(x + r * x2, y + r * y2); } c.stroke(); };
-  if (k === 0) { c.arc(x, y, r * .55, 0, 7); c.fill(); }
-  else if (k === 1) lines([[-1, 0, 1, 0]]);
-  else if (k === 2) { c.arc(x, y, r * .75, 0, 7); c.stroke(); }
-  else if (k === 3) { c.moveTo(x, y - r); c.lineTo(x + r, y + r * .7); c.lineTo(x - r, y + r * .7); c.closePath(); c.fill(); }
-  else if (k === 4) lines([[-.7, -.7, .7, .7], [.7, -.7, -.7, .7]]);
-  else if (k === 5) lines([[0, -1, 0, 1]]);
-  else if (k === 6) lines([[-1, 0, 1, 0], [0, -1, 0, 1]]);
-  else if (k === 7) lines([[-1, .4, 0, -.5], [0, -.5, 1, .4]]);
-  else if (k === 8) c.fillRect(x - r * .6, y - r * .6, r * 1.2, r * 1.2);
-  else lines([[-1, -.45, 1, -.45], [-1, .45, 1, .45]]);
+/* Drawing. Everything that only decorates is timed by `last`, the moment of the frame, so it never holds up the game. */
+const { ramp, back, smooth } = ART;
+let pops = [], offs = [], ripple = null, pour = 0, hopped = [], leftOf = [];
+/* A bee sprite, one per wing position. */
+function sprite(c, pose) { const s = Math.max(.7, G.u / 12.6 * .8), x = c.getContext('2d'); c.width = c.height = 30 * s * G.dpr; c.w = 30 * s; x.scale(s * G.dpr, s * G.dpr); x.translate(15, 15); ART.bee(x, pose / (wings.length - 1)); }
+/* The comb is drawn once, then patched cell by cell. bare: the same plate with every cell empty. */
+function layer(c0 = comb, all = false) {
+  if (!all) dirty = false; c0.width = cv.width; c0.height = cv.height; const c = c0.getContext('2d'), { W, u, r, top, plate } = G; c.scale(G.dpr, G.dpr);
+  for (const [d, f] of [[7 * G.s, V.boardlip], [0, V.board]]) ART.box(c, W / 2 - u * 14.3, top + d, u * 28.6, plate, u * 2.1, f);
+  CELLS.forEach((_, i) => { const p = spotPos(i); ART.hex(c, p.x, p.y, r * .97, V.hole); });
+  if (all) return;
+  CELLS.forEach((_, i) => { if (!gone[i]) { const p = spotPos(i); ART.cell(c, p.x, p.y, r * .92, L.k[i]); } });
+  if (sv.mk) CELLS.forEach((v, i) => { if (!gone[i] && v.r % 3 === 1 && (v.c + (v.r % 2 ? 2 : 0)) % 4 === 1 && !v.edge && v.in.every(w => L.k[w] === L.k[i] && !gone[w])) { const p = spotPos(i); c.globalAlpha = .6; ART.mark(c, L.k[i], p.x, p.y, u * .27); c.globalAlpha = 1; } });
 }
-function hive(x, y, s, k, label, full) {
-  const f = colour(k); g.save(); g.translate(x, y); g.scale(s, s); g.lineWidth = 2.4; g.strokeStyle = INK; g.lineJoin = 'round';
-  const bands = [[-26, 15, 16], [-15, 22, 17], [-2, 27, 17], [11, 24, 14]];
-  /* in Dusk each hive gets a pale edge so dark colours stand off the ground */
-  if (sv.look === 'dusk') { g.fillStyle = '#fff6dc'; for (const [t, w, h] of bands) { g.beginPath(); g.roundRect(-w - 3.4, t - 3.4, w * 2 + 6.8, h + 6.8, 11); g.fill(); } }
-  for (const [t, w, h] of bands) { g.beginPath(); g.roundRect(-w, t, w * 2, h, 8); g.fillStyle = f; g.fill(); g.stroke(); }
-  g.beginPath(); g.ellipse(0, 19.5, 7, 4.5, 0, 0, 7); g.fillStyle = INK; g.fill();
-  g.font = '800 23px "Baloo 2",ui-rounded,sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = f; g.strokeText(label, 0, 9); g.fillStyle = light(k) ? INK : '#fff'; g.fillText(label, 0, 9);
-  if (sv.mk) mark(k, 0, -18.5, 4);
-  if (full !== undefined) { g.fillStyle = INK; g.beginPath(); g.roundRect(-24, 28, 48, 8, 4); g.fill(); g.fillStyle = '#ffd34d'; g.beginPath(); g.roundRect(-22, 30, 44 * full, 4, 2); g.fill(); }
-  g.restore();
+const bare = document.createElement('canvas');
+/* A cell leaves the comb: the last of its colour sends a ripple through the rest. */
+function wipe(i) {
+  gone[i] = true; const c = comb.getContext('2d'), p = spotPos(i), k = L.k[i]; ART.hex(c, p.x, p.y, G.r * 1.03, V.hole);
+  if (pops.length < 30) pops.push({ i, t: last });
+  if (!--leftOf[k] && !rush() && gone.includes(false)) { ripple = { i, t: last }; say(NAMES[KEYS[k]] + ' cleared', k); [659, 880, 1175].forEach((n, j) => setTimeout(() => tone(n, .05), j * 90)); }
 }
-/* A bee seen from above, facing right, in two wing positions. */
-function sprite(c, pose) {
-  const s = Math.max(.72, G.pw / 520), x = c.getContext('2d'); c.width = c.height = 30 * s * G.dpr; c.w = 30 * s; x.scale(s * G.dpr, s * G.dpr); x.translate(15, 15); x.strokeStyle = INK; x.lineWidth = 1.4;
-  for (const z of [-1, 1]) { x.save(); x.rotate(z * (pose ? .25 : .75)); x.beginPath(); x.ellipse(-1, z * 6.5, 3.6, 6.2, 0, 0, 7); x.fillStyle = '#fffffff0'; x.fill(); x.lineWidth = .8; x.stroke(); x.restore(); }
-  x.beginPath(); x.ellipse(-1.5, 0, 7.5, 4.8, 0, 0, 7); x.fillStyle = '#ffc928'; x.fill(); x.save(); x.clip(); x.fillStyle = INK; x.fillRect(-6, -6, 2.4, 12); x.fillRect(-1.8, -6, 2.4, 12); x.restore(); x.stroke();
-  x.beginPath(); x.arc(6.3, 0, 3, 0, 7); x.fillStyle = INK; x.fill(); x.beginPath(); x.moveTo(8, -1); x.lineTo(11.5, -3.6); x.moveTo(8, 1); x.lineTo(11.5, 3.6); x.lineWidth = 1; x.stroke();
-}
-/* The comb is drawn once, then patched cell by cell. */
-function layer() {
-  dirty = false; comb.width = cv.width; comb.height = cv.height; const c = comb.getContext('2d'), u = G.u; c.scale(G.dpr, G.dpr);
-  for (const [r, f] of [[1.75, FRAME], [1.5, WAX], [.66, FRAME]]) CELLS.forEach((v, i) => { if (v.edge || r < 1) { const p = spotPos(i); hex(p.x, p.y, u * r, f, c); } });
-  CELLS.forEach((_, i) => { const p = spotPos(i); hex(p.x, p.y, u * .52, gone[i] ? HOLE : colour(L.k[i]), c); });
-  if (sv.mk) CELLS.forEach((v, i) => { if (!gone[i] && v.r % 3 === 1 && (v.c + (v.r % 2 ? 2 : 0)) % 4 === 1 && !v.edge && v.in.every(w => L.k[w] === L.k[i] && !gone[w])) { const p = spotPos(i); mark(L.k[i], p.x, p.y, u * .28, c); } });
-}
-function wipe(i) { gone[i] = true; const c = comb.getContext('2d'), p = spotPos(i); hex(p.x, p.y, G.u * .6, FRAME, c); hex(p.x, p.y, G.u * .5, HOLE, c); }
 
 function step(now, dt) {
   clock += dt;
   const gap = Math.max(18, G.pw / 20) / G.V;
   hung.forEach((h, j) => {
     if (!h) return;
-    if (!h.in) {
-      const p = hookPos(j), k = 1 - Math.exp(-dt / 90); h.x += (p.x - h.x) * k; h.y += (p.y - h.y) * k;
-      if (Math.hypot(h.x - p.x, h.y - p.y) < 3) { h.in = true; h.ready = clock; }
-      return;
-    }
+    if (!h.in) { h.fly += dt / 430; if (h.fly >= 1) { h.in = true; h.ready = clock; h.land = now; tone(220, .05); } return; }
     /* Evenly spaced on the trail at any speed, so fast flights keep the same line. */
     while (h.todo.length && h.ready <= clock) {
       /* The rules settle how many cells each hive gets. Which ones is open: any cell due to a hive of this colour will do, so nobody waits for a walled-in cell while another is in the open. */
@@ -253,7 +233,7 @@ function step(now, dt) {
   for (const b of bees) {
     b.d += dt * G.V * (b.home ? -1 : 1);
     if (!b.home && b.d >= b.way.len) { b.home = true; b.d = 2 * b.way.len - b.d; wipe(b.cell); if (now - toned > 80) { toned = now; tone(NOTES[(CELLS[b.cell].r + CELLS[b.cell].c) % 7], .025); } }
-    if (b.home && b.d <= 0) { b.done = true; if (++b.h.got >= b.h.cap) leave(b.h); }
+    if (b.home && b.d <= 0) { b.done = true; b.h.fed = now; if (++b.h.got >= b.h.cap) leave(b.h); }
   }
   bees = bees.filter(b => !b.done); puffs.forEach(p => p.t += dt / 450); puffs = puffs.filter(p => p.t < 1);
   if (bees.length || over || hung.some(h => h && (!h.in || h.todo.length))) return;
@@ -269,95 +249,129 @@ function step(now, dt) {
 }
 
 /* The two endings play on the board first, then the panel opens. heart: a life was just lost. */
-const LONG = { win: 3600, lose: 1900 };
+const LONG = { win: 2300, lose: 1900 };
 function finish(kind, heart, then) {
   const e = over = { kind, heart, at: performance.now(), done: false }; document.body.dataset.end = kind;
   if (kind === 'win') {
     [523, 659, 784, 1046, 784, 1046, 1318].forEach((n, i) => setTimeout(() => tone(n, .07), i * 130));
-    petals = Array.from({ length: 46 }, () => ({ x: Math.random(), wait: Math.random() * 1700, r: 5 + Math.random() * 6, sway: Math.random() * 7, c: ['#f48fb4', '#fff3d2', '#a679dc', '#e2492f'][Math.random() * 4 | 0] }));
+    petals = Array.from({ length: 34 }, (_, i) => ({ x: Math.random(), wait: 300 + Math.random() * 2600, r: 6 + Math.random() * 7, sway: Math.random() * 7, c: ['#ff33a6', '#ffffff', '#a23bff', '#f5141d'][i % 4] }));
   } else [330, 277, 220].forEach((n, i) => setTimeout(() => tone(n, .08), i * 210));
-  setTimeout(() => { if (over === e) { e.done = true; then(); } }, calm ? 200 : LONG[kind]);
+  setTimeout(() => { if (over === e) { e.done = true; e.shown = performance.now(); then(); } }, calm ? 200 : LONG[kind]);
 }
-/* Winning: the picture grows back from its middle, bees fly a lap of honour round it, and blossom falls. */
+/* Winning: the picture grows back from its middle and the bees fly a lap of honour round it. */
 function cheer(t) {
-  const { W, H, u } = G, cx = W / 2, cy = G.py + MY * u * .866, reach = t / 1500 * NC * .75;
-  CELLS.forEach((c, i) => {
-    const p = spotPos(i), late = reach - Math.hypot(c.x - MX, (c.y - MY) * .866); if (late < 0) return;
-    const f = Math.min(1, late / 3.5); hex(p.x, p.y, u * .52 * (f < 1 ? f * (1.9 - .9 * f) : 1), colour(L.k[i]));
-  });
-  const rx = u * (NC / 2 + .9), ry = u * (NR * .433 + .9), im = wings[Math.floor(t / 55) % 2], w = im.w * 1.25;
+  const { W, u } = G, cx = W / 2, cy = G.top + G.plate / 2, reach = t / 1100 * NC * .75;
+  CELLS.forEach((c, i) => { const late = reach - Math.hypot(c.x - MX, (c.y - MY) * .866); if (late > 0) { const p = spotPos(i); ART.cell(g, p.x, p.y, G.r * .92 * back(late / 4, 2.4), L.k[i]); } });
+  const rx = u * 14.2, ry = u * 12.8, im = wings[Math.floor(t / 45) % wings.length], w = im.w * 1.35;
   for (let i = 0; i < 20; i++) {
-    const a = t / 620 - i * .17 - 2.4, go = Math.min(1, Math.max(0, (t - i * 45) / 300)); if (!go) continue;
+    const a = t / 620 - i * .17 - 2.4, go = Math.min(1, Math.max(0, (t - i * 40) / 300)); if (!go) continue;
     /* a rounded square lap, so the line hugs the frame */
     const at = q => { const c = Math.cos(q), s = Math.sin(q), m = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** -.2; return [cx + rx * c * m, cy + ry * s * m]; }, [x, y] = at(a), [x2, y2] = at(a + .02);
     g.save(); g.globalAlpha = go; g.translate(x, y); g.rotate(Math.atan2(y2 - y, x2 - x)); g.drawImage(im, -w / 2, -w / 2, w, w); g.restore();
   }
-  for (const p of petals) { const d = (t - p.wait) / 2300; if (d > 0 && d < 1.1) blossom(p.x * W + Math.sin(d * 7 + p.sway) * 18, d * (H + 30) - 15, p.r, p.c, d * 5 + p.sway); }
 }
-function blossom(x, y, r, c, a) { g.fillStyle = c; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(x + r * .8 * Math.cos(a + i * 1.257), y + r * .8 * Math.sin(a + i * 1.257), r * .62, 0, 7); g.fill(); } g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x, y, r * .5, 0, 7); g.fill(); }
+/* Blossom falls over the win panel, on a canvas of its own. */
+function shower(t) {
+  const c = $('fx'), W = c.clientWidth, H = c.clientHeight, z = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(W * z)) { c.width = W * z; c.height = H * z; }
+  const x = c.getContext('2d'); x.setTransform(z, 0, 0, z, 0, 0); x.clearRect(0, 0, W, H);
+  for (const p of petals) { const d = (t - p.wait) / 2600; if (d <= 0 || d >= 1) continue; const px = p.x * W + Math.sin(d * 7 + p.sway) * 20, py = d * (H + 40) - 20, a = d * 5 + p.sway; for (let i = 0; i < 5; i++) ART.oval(x, px + p.r * .8 * Math.cos(a + i * 1.257), py + p.r * .8 * Math.sin(a + i * 1.257), p.r * .62, p.r * .62, p.c); ART.oval(x, px, py, p.r * .5, p.r * .5, '#ffab17'); }
+}
 /* Losing: the board dims and, if a life went, a heart beats once, cracks and drops in two halves. */
 function sulk(t, heart) {
-  const { W, H } = G; g.fillStyle = `rgba(40,20,14,${Math.min(.38, t / 1600)})`; g.fillRect(0, 0, W, H);
+  const { W, H } = G; g.fillStyle = `rgba(43,18,38,${Math.min(.45, t / 1500)})`; g.fillRect(0, 0, W, H);
   if (!heart) return;
-  const crack = Math.max(0, (t - 800) / 900), beat = 1 + .16 * Math.sin(Math.min(1, t / 400) * Math.PI), size = Math.min(1, t / 220) * beat * G.pw / 230;
+  const crack = Math.max(0, (t - 800) / 900), beat = 1 + .16 * Math.sin(Math.min(1, t / 400) * Math.PI), z = back(t / 260) * beat * G.pw / 78;
   for (const side of [-1, 1]) {
-    g.save(); g.globalAlpha = Math.max(0, 1 - Math.max(0, crack - .55) * 2.2); g.translate(W / 2 + side * crack * 46, H * .36 + crack * crack * 190); g.rotate(side * crack * .75); g.scale(size, size);
-    g.beginPath(); for (const [x, y] of [[0, -30], [5, -14], [-5, -2], [5, 10], [0, 40]]) g.lineTo(x, y); g.lineTo(side * 60, 40); g.lineTo(side * 60, -50); g.lineTo(0, -50); g.closePath(); g.clip();
-    g.beginPath(); g.moveTo(0, 32); g.bezierCurveTo(-52, -2, -34, -44, 0, -18); g.bezierCurveTo(34, -44, 52, -2, 0, 32); g.fillStyle = '#e2492f'; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); g.restore();
+    g.save(); g.globalAlpha = Math.max(0, 1 - Math.max(0, crack - .55) * 2.2); g.translate(W / 2 + side * crack * 46, H * .36 + crack * crack * 190); g.rotate(side * crack * .75); g.scale(z, z); g.translate(-12, -12);
+    g.beginPath(); for (const [x, y] of [[12, 0], [13.2, 8], [10.8, 11.5], [13.2, 15], [12, 26]]) g.lineTo(x, y); g.lineTo(12 + side * 16, 26); g.lineTo(12 + side * 16, 0); g.closePath(); g.clip();
+    g.translate(0, 1.4); g.fillStyle = '#990a10'; g.fill(ART.HEART); g.translate(0, -1.4); g.fillStyle = '#f5141d'; g.fill(ART.HEART); g.restore();
   }
 }
+const wobble = (t, k = 7, w = 22) => t < 0 || t > 1 ? 0 : Math.exp(-t * k) * Math.cos(t * w);
 function draw(now) {
-  const { W, H, s } = G, cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
-  g.clearRect(0, 0, W, H);
-  g.fillStyle = v('--hill'); g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W + 20; x += 20) g.lineTo(x, G.sy - 8 + Math.sin(x / 90) * 6); g.lineTo(W, H); g.fill();
-  if (dirty) layer(); g.drawImage(comb, 0, 0, W, H);
+  const { W, H, s, u, r } = G; g.clearRect(0, 0, W, H);
+  ART.box(g, 0, G.tray, W, H, W > 620 ? 0 : 34 * s, V.tray);
+  if (dirty) layer();
+  /* A new picture pours in from the top, bottom rows first. */
+  const pt = pour ? now - pour : 1e9; if (pour && pt > 1500) pour = 0;
+  if (pour) {
+    g.drawImage(bare, 0, 0, W, H); g.save(); g.beginPath(); g.rect(0, 0, W, G.top + G.plate); g.clip();
+    CELLS.forEach((c, i) => { const v = (pt - 120 - (NR - c.y) * 30 - (i * 7919 % 13) * 14) / 280; if (v <= 0) return; const b = v >= 1 ? 1 : v < .72 ? (v / .72) ** 2 : 1 - Math.sin((v - .72) / .28 * Math.PI) * .13, p = spotPos(i); ART.cell(g, p.x, p.y - (1 - b) * u * 11, r * .92, L.k[i]); }); g.restore();
+  } else g.drawImage(comb, 0, 0, W, H);
   /* counting: every cell of the chosen colour stays bright, the rest dims */
   if (look4.k >= 0 && now < look4.till) {
     dig();
-    CELLS.forEach((c, i) => { if (gone[i]) return; const p = spotPos(i); if (L.k[i] !== look4.k) hex(p.x, p.y, G.u * .55, '#3a2412b8'); else if (reached(i)) { hex(p.x, p.y, G.u * .56, '#fff'); hex(p.x, p.y, G.u * .4, colour(L.k[i])); } });
+    CELLS.forEach((c, i) => { if (gone[i]) return; const p = spotPos(i); if (L.k[i] !== look4.k) ART.hex(g, p.x, p.y, r, V.hole + 'c4'); else if (reached(i)) { ART.hex(g, p.x, p.y, r, '#fff'); ART.hex(g, p.x, p.y, r * .7, ART.face(L.k[i])); } });
   }
-  /* the branch and its hooks */
-  const sad = over?.kind === 'lose' && !calm ? now - over.at : 1e9, wob = sad < 900 ? Math.sin(sad / 38) * 7 * (1 - sad / 900) : 0;
-  const by = G.hy + 8, half = G.pw * .47; g.lineCap = 'round'; g.strokeStyle = FRAME; g.lineWidth = 10; g.beginPath(); g.moveTo(W / 2 - half, by); g.quadraticCurveTo(W / 2, by + 8, W / 2 + half, by - 2); g.stroke();
-  g.fillStyle = '#3f9150'; for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(W / 2 - half + 16 + i * (half * 2 - 32) / 6, by - 6 + i % 2 * 13, 9, 4.5, i % 2 ? .5 : -.5, 0, 7); g.fill(); }
-  for (let h = 0; h < hung.length; h++) {
-    const p = hookPos(h); g.lineWidth = 3; g.strokeStyle = v('--ink'); g.beginPath(); g.moveTo(p.x, by + 5); g.lineTo(p.x, p.y - 26 * s); g.stroke();
-    const on = hung[h];
-    if (on?.in) {
-      hive(p.x + wob, p.y, s, on.k, on.cap - on.got, on.got / on.cap);
-      /* a hive with nothing in reach dozes on its hook */
-      if (!on.todo.length && !bees.some(b => b.h === on)) { const z = calm ? .5 : now / 1400 % 1; g.globalAlpha = 1 - z * .7; g.fillStyle = v('--ink'); g.textAlign = 'center'; g.font = '800 15px "Baloo 2",sans-serif'; g.fillText('z', p.x + 21 * s + z * 5, p.y - 20 * s - z * 9); g.fillText('z', p.x + 28 * s + z * 6, p.y - 29 * s - z * 11); g.globalAlpha = 1; }
-    } else { g.setLineDash([5, 5]); g.lineWidth = 2; g.beginPath(); g.roundRect(p.x - 25 * s, p.y - 26 * s, 50 * s, 52 * s, 16 * s); g.stroke(); g.setLineDash([]); }
+  /* a colour is finished: a wave of light runs out from its last cell */
+  if (ripple) {
+    const w = (now - ripple.t) / 34, o = SPOTS[ripple.i]; if (w > 40 || calm) ripple = null;
+    else CELLS.forEach((c, i) => { if (gone[i]) return; const q = 1 - Math.abs(w - Math.hypot(c.x - o.x, (c.y - o.y) * .866) - 2) / 3.2; if (q > 0) { const p = spotPos(i); ART.hex(g, p.x, p.y, r, V.hole); ART.cell(g, p.x, p.y - q * u * .5, r * (.92 + q * .22), L.k[i], q * .55); } });
   }
-  /* waiting hives, front one ringed */
+  /* a cell just lifted out: it shrinks into the bee's arms, a ring opens, and its neighbours shiver */
+  pops = pops.filter(p => now - p.t < 380 && !calm);
+  for (const { i, t } of pops) {
+    const q = (now - t) / 380, p = spotPos(i), k = L.k[i], w = Math.sin(q * 16) * (1 - q) * u * .13;
+    for (const v of CELLS[i].in) if (!gone[v]) { const o = spotPos(v), a = Math.atan2(o.y - p.y, o.x - p.x); ART.hex(g, o.x, o.y, r * .97, V.hole); ART.cell(g, o.x + Math.cos(a) * w, o.y + Math.sin(a) * w, r * .92, L.k[v]); }
+    if (q < .4) ART.cell(g, p.x, p.y - Math.sin(q / .4 * Math.PI) * u * .35, r * (q < .14 ? .92 + q * 1.8 : 1.17 - (q - .14) * 3), k);
+    g.globalAlpha = 1 - q; ART.ring(g, p.x, p.y, r * (1 + q * 1.1), ART.pale(ART.face(k), .5), 1.7); g.globalAlpha = 1;
+  }
+  /* the beam and its hooks */
+  const sad = over?.kind === 'lose' && !calm ? now - over.at : 1e9, wob = sad < 900 ? Math.sin(sad / 38) * 7 * (1 - sad / 900) : 0, bw = Math.min(G.pw * .9, Math.max(G.pw * .7, hookGap() * hung.length + 20)), hs = hookSize();
+  ART.box(g, W / 2 - bw / 2, G.bar + 5 * s, bw, 12 * s, 6 * s, V.boardlip); ART.box(g, W / 2 - bw / 2, G.bar, bw, 12 * s, 6 * s, V.board);
+  /* leaves along the beam, clear of the hooks */
+  for (let i = 0; i <= hung.length; i++) { const x = W / 2 + (i - hung.length / 2) * hookGap(), e = i === 0 ? 1 : i === hung.length ? -1 : 0, o = Math.max(W / 2 - bw / 2 + 8 * s, Math.min(W / 2 + bw / 2 - 8 * s, x)); for (const [d, a, l] of [[-5, -2.5, 15], [4, -.55, 17], [-1, 1.9 - e * .3, 13]]) ART.leaf(g, o + d * s, G.bar + (a > 0 ? 9 : 3) * s, l * s, a + (calm ? 0 : Math.sin(now / 900 + i + d) * .06), a > 0 ? LEAF2 : LEAF); }
+  const swing = h => h?.land && !calm ? Math.sin((now - h.land) / 90) * Math.exp(-(now - h.land) / 380) : 0;
+  hung.forEach((h, j) => { const p = hookPos(j), d = swing(h) * 3 * s; g.lineCap = 'round'; g.lineWidth = 5 * s; g.strokeStyle = V.boardlip; g.beginPath(); g.moveTo(p.x, G.bar + 9 * s); g.quadraticCurveTo(p.x, G.bar + 16 * s, p.x + d, p.y - 25 * hs); g.stroke(); if (!h || !h.in) ART.box(g, p.x - 25 * hs, p.y - 22 * hs, 50 * hs, 46 * hs, 19 * hs, V.slot); });
+  hung.forEach((on, j) => {
+    if (!on?.in) return; const p = hookPos(j), l = on.land ? (now - on.land) / 1000 : 9, f = on.fed ? (now - on.fed) / 160 : 9;
+    ART.hive(g, p.x + wob, p.y, hs, on.k, on.cap - on.got, { marks: sv.mk, turn: swing(on) * .1, squash: calm ? 0 : .28 * wobble(l) + (f < 1 ? .05 * Math.sin(f * Math.PI) : 0) });
+    /* a hive with nothing in reach dozes on its hook */
+    if (!on.todo.length && !bees.some(b => b.h === on)) for (const z of calm ? [.4] : [0, .5]) { const q = calm ? z : (now / 1700 + z) % 1; g.globalAlpha = Math.sin(q * Math.PI); ART.word(g, 'z', p.x + 25 * hs + q * 6, p.y - 20 * hs - q * 15 * s, (11 + q * 7) * s, V.ink); g.globalAlpha = 1; }
+  });
+  /* waiting hives: whole at the front, low behind. The stack hops up one by one when its front hive goes. */
+  const place = (i, j) => { const t = hopped[i] && !calm ? now - hopped[i] : 1e9, v = back(ramp(t, 40 + j * 65, 320 + j * 65), 2.2); return { x: stackPos(i).x + (!j && shake[0] === i && now - shake[1] < 320 ? Math.sin((now - shake[1]) / 22) * 5 : 0), y: rowPos(j) + (rowPos(j + 1) - rowPos(j)) * (1 - v), z: j ? 1 : .72 + .28 * v }; };
+  /* Tied hives are joined by a vine. It runs behind any stack in between, and the same blossom sits on both hives. Every pair on the board has its own colour, one no hive uses. */
+  const ends = {}; if (!pour) S.cols.forEach((c, i) => c.forEach((o, j) => { if (o.l) (ends[o.l] ??= []).push(place(i, j)); }));
+  const cords = Object.entries(ends).filter(e => e[1].length > 1).map(([l, [a, b]]) => ({ f: pulse[0] === +l && now - pulse[1] < 900 && (now - pulse[1]) % 300 < 170 ? '#ffffff' : STRAP[(l - 1) % STRAP.length].replace('tie', V.tie), p: [a.x + 23 * s, a.y + 3 * s, b.x - 23 * s, b.y + 3 * s] }));
+  g.lineCap = g.lineJoin = 'round';
+  for (const { f, p: [x1, y1, x2, y2] } of cords) {
+    /* a long vine sags, so it never runs through the blossom of a hive it only passes */ const sag = (x2 - x1 > G.cw ? y1 < rowPos(0) + 6 * s && y2 < rowPos(0) + 6 * s ? 19 : 13 : 2) * s, yAt = x => y1 + (y2 - y1) * smooth(ramp(x, x1, x2)) + sag * Math.sin(ramp(x, x1, x2) * Math.PI), line = () => { g.beginPath(); g.moveTo(x1, y1); for (let i = 1; i <= 20; i++) { const x = x1 + (x2 - x1) * i / 20; g.lineTo(x, yAt(x)); } g.stroke(); };
+    for (const [w, z] of [[11, INK], [5.5, f]]) { g.lineWidth = w * s; g.strokeStyle = z; line(); }
+    /* two leaves in every gap between stacks, where they can be seen */
+    for (let x = x1 - 23 * s + G.cw / 2, i = 0; x < x2; x += G.cw, i++) for (const side of [-1, 1]) { const X = x + side * 5 * s - 3 * s, y = yAt(X), a = Math.atan2(yAt(X + 2) - y, 2); ART.leaf(g, X, y + side * 2 * s, 12 * s, a + side * (.95 + (calm ? 0 : Math.sin(now / 600 + i * 2 + side) * .12)), LEAF, INK, 1.5 * s); }
+  }
   S.cols.forEach((c, i) => {
-    const p = stackPos(i);
     for (let j = c.length - 1; j >= 0; j--) {
-      const x = p.x + (!j && shake[0] === i && now - shake[1] < 320 ? Math.sin((now - shake[1]) / 22) * 5 : 0), y = p.y + j * G.row;
-      if (!j) { const on = glow === i; g.fillStyle = on ? '#fff' : '#fff6dc'; g.beginPath(); g.roundRect(x - 31 * s, y - 29 * s, 62 * s, 57 * s, 14 * s); g.fill(); if (on) { g.lineWidth = 4; g.strokeStyle = '#3f6fd8'; g.stroke(); } }
-      hive(x, y, j ? s * .94 : s, c[j].k, c[j].n);
+      const p = place(i, j), z = pour ? back((pt - 300 - i * 70 - j * 55) / 260) : 1; if (z <= .02) continue;
+      if (!j && glow === i) { const q = calm ? 0 : Math.sin(now / 180) * 2; g.beginPath(); g.roundRect(p.x - 35 * s - q, p.y - 36 * s - q, 70 * s + q * 2, 72 * s + q * 2, 22 * s); g.fillStyle = V.card; g.fill(); g.lineWidth = 4; g.strokeStyle = V.pick; g.stroke(); }
+      ART.hive(g, p.x, p.y, s * .92 * p.z * z, c[j].k, c[j].n, { low: j > 0, marks: sv.mk, flip: c[j].l && S.cols.findIndex(d => d.some(o => o.l === c[j].l)) < i });
     }
   });
-  /* Straps between tied hives. Each pair has a colour no hive uses: a ring round both, and a strap bolted to the facing sides. */
-  const ends = {}; S.cols.forEach((c, i) => c.forEach((o, j) => { if (o.l) (ends[o.l] ??= []).push({ x: stackPos(i).x, y: stackPos(i).y + j * G.row, j }); }));
-  Object.entries(ends).forEach(([l, [a, b]]) => {
-    if (!b) return; const c = STRAP[(l - 1) % STRAP.length], lit = pulse[0] === +l && now - pulse[1] < 900 && (now - pulse[1]) % 300 < 170, f = lit ? '#fff' : c;
-    for (const e of [a, b]) for (const [w, z] of [[7.5, INK], [4, f]]) { g.lineWidth = w * s; g.strokeStyle = z; g.beginPath(); g.roundRect(e.x - 31 * s, e.y - 13 * s, 62 * s, 40 * s, 13 * s); g.stroke(); }
-    const ax = a.x + 31 * s, bx = b.x - 31 * s, ay = a.y + 7 * s, by = b.y + 7 * s, mx = (ax + bx) / 2;
-    for (const [w, z] of [[14, INK], [9, f]]) { g.lineWidth = w * s; g.strokeStyle = z; g.lineCap = 'round'; g.beginPath(); g.moveTo(ax, ay); g.bezierCurveTo(mx, ay, mx, by, bx, by); g.stroke(); }
-    for (const [x, y] of [[ax, ay], [bx, by]]) { g.fillStyle = INK; g.beginPath(); g.arc(x, y, 8 * s, 0, 7); g.fill(); g.fillStyle = f; g.beginPath(); g.arc(x, y, 5 * s, 0, 7); g.fill(); g.fillStyle = INK; g.beginPath(); g.arc(x, y, 2 * s, 0, 7); g.fill(); }
-  });
-  for (const h of hung) if (h && !h.in) hive(h.x, h.y, s, h.k, h.cap);
+  for (const { f, p: [x1, y1, x2, y2] } of cords) for (const [x, y] of [[x1 + s, y1], [x2 - s, y2]]) ART.blossom(g, x, y, 10 * s, f, INK, 1.8 * s);
   /* bees: outbound keeps one side of the trail, homebound the other */
-  const im = wings[calm ? 0 : Math.floor(now / 55) % 2], w = im.w;
   for (const b of bees) {
-    const p = along(b.way, b.d), side = G.u * .42, turn = p.a + (b.home ? Math.PI : 0);
+    const im = wings[calm ? 0 : Math.floor(now / 45 + b.cell) % wings.length], w = im.w, p = along(b.way, b.d), side = u * .42, turn = p.a + (b.home ? Math.PI : 0);
     g.save(); g.translate(p.x - Math.sin(turn) * side, p.y + Math.cos(turn) * side); g.rotate(turn);
-    if (b.home) hex(w * .3, 0, Math.max(3.4, G.u * .55), colour(b.k));
+    if (b.home) { ART.hex(g, w * .39, 0, u * .5, ART.lip(b.k)); ART.hex(g, w * .39, -u * .06, u * .45, ART.face(b.k)); }
     g.drawImage(im, -w / 2, -w / 2, w, w); g.restore();
   }
-  for (const p of puffs) { g.globalAlpha = 1 - p.t; for (let i = 0; i < 6; i++) hex(p.x + Math.cos(i * 1.05) * 40 * p.t * (p.s || 1), p.y + Math.sin(i * 1.05) * 40 * p.t * (p.s || 1), 6 * (p.s ? .5 : 1), colour(p.k)); g.globalAlpha = 1; }
-  if (over && !calm) { const t = Math.max(0, now - over.at); if (over.kind === 'win') cheer(t); else sulk(t, over.heart); }
+  for (const p of puffs) { g.globalAlpha = 1 - p.t; for (let i = 0; i < 6; i++) ART.hex(g, p.x + Math.cos(i * 1.05) * 40 * p.t * (p.s || 1), p.y + Math.sin(i * 1.05) * 40 * p.t * (p.s || 1), 6 * (p.s ? .5 : 1), ART.face(p.k)); g.globalAlpha = 1; }
+  if (over?.kind === 'win' && !calm) cheer(Math.max(0, now - over.at));
+  /* a tapped hive jumps to its hook */
+  hung.forEach((h, j) => {
+    if (!h || h.in) return; const a = stackPos(h.col), b = hookPos(j), at = v => { const q = smooth(ramp(v, .14, 1)); return [a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q - Math.sin(q * Math.PI) * 58 * s]; }, v = h.fly, up = ramp(v, .14, 1);
+    if (!calm) for (let i = 1; i < 5; i++) { const [x, y] = at(v - i * .09); g.globalAlpha = up && .6 - i * .12; ART.oval(g, x, y, (20 - i * 3) * s, (20 - i * 3) * s, V.card); } g.globalAlpha = 1;
+    const [x, y] = at(v); ART.hive(g, x, y, s * .92 + (hs - s * .92) * up, h.k, h.cap, { marks: sv.mk, turn: .22 * Math.sin(up * Math.PI) * Math.sign(b.x - a.x || 1), squash: up ? -.1 * Math.sin(up * Math.PI) : .22 * Math.sin(v / .14 * Math.PI / 2) });
+  });
+  /* a full hive gets its tick, opens its wings and flies off */
+  offs = offs.filter(o => now - o.t < 950 && !calm);
+  for (const o of offs) {
+    const t = now - o.t, p = hookPos(Math.min(o.j, hung.length - 1)), up = ramp(t, 260, 950), y = p.y - up * up * (p.y + 70), x = p.x + Math.sin(up * 7) * 13 * s;
+    for (const [c, n, d] of [[ART.face(o.k), 10, 56], [V.card, 7, 38]]) { const q = ramp(t, 240, 800); if (q > 0 && q < 1) for (let i = 0; i < n; i++) { const a = i * 6.283 / n + d, e = d * s * (1 - (1 - q) ** 3) * (.8 + i % 3 * .1); g.globalAlpha = 1 - q * q; ART.hex(g, p.x + Math.cos(a) * e, p.y + Math.sin(a) * e + q * q * 14, 4.500 * s * (1 - q * .5), c); } g.globalAlpha = 1; }
+    ART.wings(g, x, y, hs, back(ramp(t, 90, 280)), Math.sin(now / 17)); ART.hive(g, x, y, hs, o.k, '✓', { marks: sv.mk, squash: up ? -.08 : .14 * Math.sin(ramp(t, 120, 260) * Math.PI) });
+  }
+  if (over && !calm) { const t = Math.max(0, now - over.at); if (over.kind === 'lose') sulk(t, over.heart); else if ($('win').open) shower(now - over.shown); }
 }
 
 /* Tap the picture to count a colour: how many cells are left, and how many a bee could reach now (ringed). */
@@ -368,7 +382,7 @@ function dig() { const seen = new Set(), line = CELLS.flatMap((c, i) => c.edge &
 const reached = i => CELLS[i].edge || CELLS[i].in.some(v => inside.has(v));
 cv.addEventListener('pointerdown', e => {
   if (over) return; const [x, y] = local(e);
-  if (armed === 'queen') { const j = hung.findIndex((h, j) => { const p = hookPos(j); return h && Math.hypot(p.x - x, p.y - y) < 36 * G.s + 8; }); if (j >= 0) return crown(j); armed = ''; return say('Queen bee put away'); }
+  if (armed === 'queen') { const j = hung.findIndex((h, j) => { const p = hookPos(j); return h && Math.hypot(p.x - x, p.y - y) < 32 * hookSize() + 8; }); if (j >= 0) return crown(j); armed = ''; return say('Queen bee put away'); }
   let hit = -1, best = G.u * .8;
   CELLS.forEach((_, i) => { const p = spotPos(i), d = Math.hypot(p.x - x, p.y - y); if (d < best) { best = d; hit = i; } });
   if (hit < 0 || gone[hit] || look4.k === L.k[hit] && performance.now() < look4.till) { look4 = { k: -1, till: 0 }; return; }
@@ -378,12 +392,21 @@ cv.addEventListener('pointerdown', e => {
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(50, now - last) * (rush() ? RUSH : sv.fastOn ? FAST : 1); last = now; step(now, dt); draw(now); }
 
 /* Panels */
-function mini(c, k) { const x = c.getContext('2d'), u = c.width / (NC + 1.4); CELLS.forEach((v, i) => hex(u * (.95 + v.x), u * (3 + v.y * .866), u * .6, colour(k[i]), x)); }
+/* A small copy of a picture on its plate. */
+function mini(c, k) { const x = c.getContext('2d'), u = c.width / 28.6; ART.box(x, 0, 0, c.width, u * 25.8, u * 2.1, V.board); CELLS.forEach((v, i) => ART.hex(x, c.width / 2 + (v.x - MX) * u, u * (12.9 + (v.y - MY) * .866), u * .6, ART.face(k[i]))); }
 function lost() {
   rest(); const free = replayed(), out = !free && !sv.lives;
   $('lp').textContent = free ? 'This is a replay, so it cost no life.' : out ? `That was your last life. The next one arrives in ${wait()}, or win a finished picture again to earn one.` : `That cost a life. You have ${sv.lives} left.`;
   $('lundo').disabled = $('lagain').disabled = out; $('lalbum').hidden = !out || !sv.done.length;
 }
+const CHIP = { fast: ['#f5141d', 'bolt'], swap: ['#0a4bff', 'swap l'], hook: ['#ff7f00', 'hook l'], queen: ['#a23bff', 'crown'], bonus: ['#ff7f00', 'star'], life: ['#f5141d', 'heart'], streak: ['#008f35'] };
+const POINTS = 'M12 3.200l2.700 5.500 6 .9-4.300 4.200 1 6L12 17l-5.400 2.800 1-6L3.300 9.600l6-.9z';
+const starSvg = (i, on) => `<svg viewBox="0 0 24 24" stroke-linejoin="round"><path class="off" stroke-width="3" d="${POINTS}"/>${on ? `<g class="on" style="--i:${i}"><path d="${POINTS}" transform="translate(0 1.400)" fill="#a85000" stroke="#a85000" stroke-width="4"/><path d="${POINTS}" fill="#ffffff" stroke="#ffffff" stroke-width="4"/><path d="${POINTS}" fill="#ffd400" stroke="#ffd400" stroke-width="1.200"/></g>` : ''}</svg>`;
+/* The points count up once the stars have landed. */
+function total(n) { const put = v => { $('pts').textContent = n ? '+' + Math.round(v).toLocaleString('en-US') : 'No new points'; }; if (calm || !n) return put(n); put(0); const e = over, t0 = performance.now() + 1350, go = () => { if (over !== e) return; const q = ART.ramp(performance.now(), t0, t0 + 650); put(n * ART.smooth(q)); if (q < 1) requestAnimationFrame(go); }; go(); }
+/* The framed picture takes whatever height the stars, rewards and button leave. */
+function fit() { const s = document.querySelector('.sheet'), box = $('win').clientHeight * .955; if (!box) return; for (let w = 330; w >= 90; w -= 10) { s.style.setProperty('--fit', w + 'px'); const a = s.firstElementChild, b = s.lastElementChild; if (b.offsetTop + b.offsetHeight - a.offsetTop + 8 <= box) return; } }
+addEventListener('resize', () => { if ($('win').open) fit(); });
 const WORTH = { Gentle: 100, Steady: 200, Tricky: 300, Wicked: 500 };
 function won() {
   check();
@@ -393,34 +416,42 @@ function won() {
   if (!again) { sv.done.push(L.n); sv.streak++; } sv.wins++;
   const pts = WORTH[L.tag] * stars + (again ? 0 : 20 * Math.min(10, sv.streak)), gain = Math.max(0, pts - (sv.best[L.n] || 0)), bonus = !again && sv.streak % 10 === 0 ? 1000 : 0;
   sv.best[L.n] = Math.max(pts, sv.best[L.n] || 0); sv.stars[L.n] = Math.max(stars, sv.stars[L.n] || 0); sv.pts += gain + bonus;
-  if (!again && stars === 3) { sv.fast++; got.push('a fast flight'); }
-  if (bonus) { sv.items.queen++; got.push(`a Queen bee and ${bonus} bonus points for ${sv.streak} in a row`); }
-  else if (!again && sv.streak % 3 === 0) { const k = sv.streak % 2 ? 'swap' : 'hook'; sv.items[k]++; got.push(`a ${k === 'swap' ? 'Swap' : 'Spare hook'} for ${sv.streak} in a row`); }
-  if (sv.wins % 3 === 0 && sv.lives < MAX) { sv.lives++; got.push('a life for your third win'); }
-  sv.n = nextUp(); sv.moves = []; sv.used = 0; sv.fastOn = sv.help = false; save(); $('lives').textContent = '♥ ' + sv.lives;
-  mini($('winpic'), L.k); $('wt').textContent = L.name; $('stars').textContent = '★★★'.slice(0, stars) + '☆☆☆'.slice(stars); $('stars').setAttribute('aria-label', stars + ' of 3 stars');
-  $('wp').textContent = `${L.tag} picture ${L.n}: ${took} moves, best possible ${par}. ${gain + bonus ? '+' + (gain + bonus).toLocaleString('en-US') + ' points' : 'No new points'}, ${sv.pts.toLocaleString('en-US')} in all. Streak ${sv.streak}.`;
-  $('wg').textContent = got.length ? 'You earned ' + got.join(', and ') + '.' : '';
-  $('win').showModal();
+  if (!again && stars === 3) { sv.fast++; got.push(['fast', 'Fast flight']); }
+  if (bonus) { sv.items.queen++; got.push(['queen', 'Queen bee'], ['bonus', '1,000 bonus']); }
+  else if (!again && sv.streak % 3 === 0) { const k = sv.streak % 2 ? 'swap' : 'hook'; sv.items[k]++; got.push([k, k === 'swap' ? 'Swap' : 'Spare hook']); }
+  if (sv.wins % 3 === 0 && sv.lives < MAX) { sv.lives++; got.push(['life', 'Extra life']); }
+  sv.n = nextUp(); sv.moves = []; sv.used = 0; sv.fastOn = sv.help = false; save(); $('ls').textContent = sv.lives;
+  mini($('winpic'), L.k); $('wt').textContent = L.name; $('stars').innerHTML = [0, 1, 2].map(i => starSvg(i, i < stars)).join(''); $('stars').setAttribute('aria-label', stars + ' of 3 stars');
+  if (!calm) for (let i = 0; i < stars; i++) setTimeout(() => tone([659, 784, 1046][i], .08), 700 + i * 280);
+  $('wp').textContent = `${took} moves, ${took <= par ? 'the fewest possible' : 'fewest possible ' + par}`;
+  if (!again) got.push(['streak', 'Win streak', sv.streak]);
+  $('wg').innerHTML = got.map(([k, t, n], i) => `<span class="chip" style="--i:${i}"><span class="disc" style="background:${CHIP[k][0]}">${n ?? pic(CHIP[k][1])}</span>${t}</span>`).join('');
+  total(gain + bonus); $('win').showModal(); fit();
 }
 function nextUp() {
   if (sv.mix) { const left = Array.from({ length: LAST }, (_, i) => i + 1).filter(n => n !== L.n && !sv.done.includes(n)); if (left.length) return left[Math.random() * left.length | 0]; }
   let n = L.n + 1; while (sv.done.includes(n)) n++; return n;
 }
+const SWATCH = { honey: ['#ffb300', '#0a4bff'], dusk: ['#2408a0', '#ff8a00'], orchard: ['#a4e61e', '#f5141d'] };
 function menu() {
   rest(); $('looks').innerHTML = '';
-  for (const k in LOOKS) { const b = document.createElement('button'); b.textContent = LOOKS[k]; b.setAttribute('aria-pressed', sv.look === k); b.onclick = () => { sv.look = k; look(); save(); menu(); }; $('looks').append(b); }
+  for (const k in LOOKS) { const b = document.createElement('button'); b.innerHTML = `<i style="background:${SWATCH[k][0]};border-color:${SWATCH[k][1]}"></i>${LOOKS[k]}`; b.setAttribute('aria-pressed', sv.look === k); b.onclick = () => { sv.look = k; look(); save(); menu(); }; $('looks').append(b); }
   $('snd').textContent = 'Sound ' + (sv.snd ? 'on' : 'off'); $('mk').textContent = 'Colour marks ' + (sv.mk ? 'on' : 'off');
   $('bases').innerHTML = ''; BASES.forEach((v, i) => { const b = document.createElement('button'); b.textContent = v.name; b.setAttribute('aria-pressed', sv.base === i); b.onclick = () => { sv.base = i; if (sv.moves.length || over) save(); else start(L.n); menu(); }; $('bases').append(b); });
-  $('later').textContent = sv.base === sv.now ? '' : `This picture stays ${BASES[sv.now].name}. Restart it, or go on to the next, to change.`;
-  $('tally').textContent = `${sv.pts.toLocaleString('en-US')} points · streak ${sv.streak} · ${sv.done.length} finished · next life in ${3 - sv.wins % 3} win${sv.wins % 3 === 2 ? '' : 's'}`;
-  $('mix').textContent = 'Next pictures: ' + (sv.mix ? 'random mix' : 'in order'); $('num').value = L.n;
-  $('skip').textContent = sv.mix ? 'Give me another one' : 'Skip to the next picture'; $('skip').disabled = !sv.lives;
+  $('later').textContent = sv.base === sv.now ? '' : `This level stays ${BASES[sv.now].name}. Restart it, or go on to the next, to change.`;
+  $('tally').innerHTML = [[sv.pts.toLocaleString('en-US'), 'points'], [sv.streak, 'win streak'], sv.lives < MAX ? [3 - sv.wins % 3, sv.wins % 3 === 2 ? 'win to a life' : 'wins to a life'] : [sv.done.length, 'finished']].map(([a, b]) => `<span><b>${a}</b>${b}</span>`).join('');
+  $('mix').textContent = 'Next: ' + (sv.mix ? 'random' : 'in order'); $('num').value = L.n;
+  $('skip').textContent = sv.mix ? 'Skip to another' : 'Skip this level'; $('skip').disabled = !sv.lives;
   $('album').innerHTML = ''; $('al').hidden = !sv.done.length;
-  for (const n of sv.done.slice(-24)) { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 170; mini(c, paint(n)); b.append(c, n + ' ' + '★★★'.slice(0, sv.stars[n] || 0)); b.onclick = () => start(n); $('album').append(b); }
+  for (const n of sv.done.slice(-24)) { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = 200; c.height = 181; mini(c, paint(n)); b.append(c); b.insertAdjacentHTML('beforeend', n + ' ' + pic('star').repeat(sv.stars[n] || 0)); b.setAttribute('aria-label', `Level ${n}, ${sv.stars[n] || 0} stars. Play it again`); b.onclick = () => start(n); $('album').append(b); }
   if (!$('opts').open) $('opts').showModal();
 }
-const look = () => { document.documentElement.dataset.look = sv.look; };
+/* Dusk brightens the deep colours so they stand off the dark ground. */
+const DUSK = { ...COL, blue: '#2f7dff', plum: '#c417a8', lilac: '#b768ff', soil: '#c9661a', leaf: '#12cf5a', poppy: '#ff2b2b', pink: '#ff6fc0' };
+function look() {
+  document.documentElement.dataset.look = sv.look; const css = getComputedStyle(document.documentElement); for (const k of ['bg', 'tray', 'card', 'ink', 'slot', 'board', 'boardlip', 'hole', 'pick', 'tie']) V[k] = css.getPropertyValue('--' + k).trim();
+  document.querySelector('meta[name=theme-color]').content = V.bg; ART.dye(sv.look === 'dusk' ? DUSK : COL, ['cream', 'sky', 'gold']); dirty = true;
+}
 
 $('undo').onclick = undo; $('again').onclick = $('lagain').onclick = () => start(L.n);
 $('lundo').onclick = () => { $('lose').close(); undo(); }; $('lalbum').onclick = () => { $('lose').close(); menu(); };
@@ -435,7 +466,7 @@ $('jump').onsubmit = e => {
   start(n);
 };
 $('mix').onclick = () => { sv.mix = !sv.mix; save(); menu(); };
-$('menu').onclick = menu; $('shut').onclick = () => $('opts').close();
+$('menu').onclick = menu; $('shut').onclick = $('x').onclick = () => $('opts').close();
 $('snd').onclick = () => { sv.snd = !sv.snd; save(); menu(); }; $('mk').onclick = () => { sv.mk = !sv.mk; dirty = true; save(); menu(); };
 $('items').onclick = () => { if (!over) bag(false); }; $('bshut').onclick = () => $('bag').close();
 $('hint').onclick = () => {
