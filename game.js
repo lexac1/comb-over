@@ -5,7 +5,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const NAMES = { gold: 'Gold', poppy: 'Red', blue: 'Blue', leaf: 'Green', lilac: 'Lilac', cream: 'Cream', plum: 'Plum', sky: 'Sky blue', pink: 'Pink', soil: 'Brown' };
 const LOOKS = { honey: 'Honey', dusk: 'Dusk', orchard: 'Orchard' }, INK = '#3a2412', WAX = '#c98a2b', FRAME = '#7a4a17', HOLE = '#2e1b0c';
 /* PACE: picture widths a bee flies per second. */
-const MAX = 5, REST = 8 * 60e3, PACE = .6, FAST = 2.5, KEY = 'comb-over-4', OLD = 'comb-over-3';
+const MAX = 5, REST = 8 * 60e3, PACE = .38, FAST = 3.5, KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
 const DEAL = 2; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
 const sv = { cells: N, deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, mk: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false };
@@ -91,19 +91,18 @@ const spotPos = i => ({ x: G.px + SPOTS[i].x * G.u, y: G.py + SPOTS[i].y * G.u *
 const hookPos = h => ({ x: G.W / 2 + Math.min(G.pw * .185, 110) * (h - (L.hooks - 1) / 2), y: G.hy + G.hk * .58 });
 const stackPos = i => ({ x: G.W / 2 + G.cw * (i - 1.5), y: G.sy + 26 * G.s });
 
-/* A bee's trail: up from its hook, along the wax rim, then through opened cells to its target. */
-function trail(j, h, target) {
+/* A bee's trail: up from its hook, along the wax rim, then through opened cells to the nearest cell in want. */
+function trail(j, h, want) {
   const p = hookPos(j); let from = N, best = 1e9;
   for (let i = N; i < SPOTS.length; i++) if (SPOTS[i].r === NR) { const e = Math.abs(spotPos(i).x - p.x); if (e < best) { best = e; from = i; } }
   /* Clear cells are the ones already gathered, plus those this hive's own bees ahead are about to take. */
-  const back = trails(from, v => gone[v] || by[v] === h), pts = [];
-  if (back[target] < 0) return null;
-  for (let v = target; ; v = back[v]) { pts.push(spotPos(v)); if (v === from) break; }
+  const way = trailTo(from, v => gone[v] || by[v] === h, want); if (!way) return null;
+  const cell = way[0], pts = way.map(spotPos);
   pts.push({ x: p.x, y: p.y - 24 * G.s }); pts.reverse();
   const soft = pts.map((a, i) => i && i < pts.length - 1 ? { x: (pts[i - 1].x + a.x * 2 + pts[i + 1].x) / 4, y: (pts[i - 1].y + a.y * 2 + pts[i + 1].y) / 4 } : a);
   let len = 0; soft[0].d = 0;
   for (let i = 1; i < soft.length; i++) { len += Math.hypot(soft[i].x - soft[i - 1].x, soft[i].y - soft[i - 1].y); soft[i].d = len; }
-  return { pts: soft, len };
+  return { pts: soft, len, cell };
 }
 function along(t, d) {
   let i = 1; while (i < t.pts.length - 1 && t.pts[i].d < d) i++;
@@ -170,10 +169,12 @@ function step(now, dt) {
     }
     /* Evenly spaced on the trail at any speed, so fast flights keep the same line. */
     while (h.todo.length && h.ready <= clock) {
-      const way = trail(j, h, h.todo[0]);
+      /* The rules settle how many cells each hive gets. Which ones is open: any cell due to a hive of this colour will do, so nobody waits for a walled-in cell while another is in the open. */
+      const mates = hung.filter(o => o && o.k === h.k), way = trail(j, h, new Set(mates.flatMap(o => o.todo)));
       if (!way) { h.ready = clock; break; }
-      const cell = h.todo.shift(), late = Math.min(clock - h.ready, gap); h.ready = clock - late + gap; by[cell] = h;
-      bees.push({ h, cell, k: h.k, way, d: late * G.V, home: false });
+      const cell = way.cell, from = mates.find(o => o.todo.includes(cell)); from.todo.splice(from.todo.indexOf(cell), 1); if (from !== h) from.todo.push(h.todo.shift());
+      const late = Math.min(clock - h.ready, gap); h.ready = clock - late + gap; by[cell] = h;
+      h.sent = clock; bees.push({ h, cell, k: h.k, way, d: late * G.V, home: false });
     }
   });
   for (const b of bees) {
@@ -277,7 +278,7 @@ function draw(now) {
     g.drawImage(im, -w / 2, -w / 2, w, w); g.restore();
   }
   for (const p of puffs) { g.globalAlpha = 1 - p.t; for (let i = 0; i < 6; i++) hex(p.x + Math.cos(i * 1.05) * 40 * p.t, p.y + Math.sin(i * 1.05) * 40 * p.t, 6, colour(p.k)); g.globalAlpha = 1; }
-  if (over && !calm) { if (over.kind === 'win') cheer(now - over.at); else sulk(now - over.at, over.heart); }
+  if (over && !calm) { const t = Math.max(0, now - over.at); if (over.kind === 'win') cheer(t); else sulk(t, over.heart); }
 }
 
 /* Tap the picture to count a colour: how many cells are left, and how many a bee could reach now (ringed). */

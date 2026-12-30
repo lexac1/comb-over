@@ -20,11 +20,15 @@ const near = q => q.r * 100 - Math.abs(q.x - MX) * 2;
 const BY = CELLS.map((_, i) => i).sort((a, b) => near(CELLS[b]) - near(CELLS[a]) || a - b), RANK = [];
 BY.forEach((c, r) => RANK[c] = r);
 
-/* Shortest trails from one rim place, along the rim and through cells where opened(v) is true. Returns each place's way back, or -1. */
-function trails(from, opened) {
+/* Shortest trail from one rim place, along the rim and through cells where opened(v) is true, to the nearest cell in want. Null if none can be reached. */
+function trailTo(from, opened, want) {
   const back = new Int16Array(SPOTS.length).fill(-1), line = [from]; back[from] = from;
-  for (let i = 0; i < line.length; i++) for (const v of SPOTS[line[i]].nb) if (back[v] < 0) { back[v] = line[i]; if (v >= N || opened(v)) line.push(v); }
-  return back;
+  for (let i = 0; i < line.length; i++) for (const v of SPOTS[line[i]].nb) if (back[v] < 0) {
+    back[v] = line[i];
+    if (want.has(v)) { const way = [v]; for (let q = v; q !== from;) way.push(q = back[q]); return way; }
+    if (v >= N || opened(v)) line.push(v);
+  }
+  return null;
 }
 
 /* Colours of picture n. After one full round the pictures come back recoloured and flipped. */
