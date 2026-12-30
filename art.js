@@ -30,7 +30,10 @@ const ART = (() => {
     if (k === 0) { g.arc(x, y, r * .55, 0, 7); g.fill(); } else if (k === 1) lines([[-1, 0, 1, 0]]);
     else if (k === 2) { g.arc(x, y, r * .75, 0, 7); g.stroke(); } else if (k === 3) { g.moveTo(x, y - r); g.lineTo(x + r, y + r * .7); g.lineTo(x - r, y + r * .7); g.closePath(); g.fill(); }
     else if (k === 4) lines([[-.7, -.7, .7, .7], [.7, -.7, -.7, .7]]); else if (k === 5) lines([[0, -1, 0, 1]]); else if (k === 6) lines([[-1, 0, 1, 0], [0, -1, 0, 1]]);
-    else if (k === 7) lines([[-1, .4, 0, -.5], [0, -.5, 1, .4]]); else if (k === 8) g.fillRect(x - r * .6, y - r * .6, r * 1.2, r * 1.2); else lines([[-1, -.45, 1, -.45], [-1, .45, 1, .45]]);
+    else if (k === 7) lines([[-1, .4, 0, -.5], [0, -.5, 1, .4]]); else if (k === 8) g.fillRect(x - r * .6, y - r * .6, r * 1.2, r * 1.2); else if (k === 10) lines([[-.45, -.9, -.45, .9], [.45, -.9, .45, .9]]); else if (k === 11) lines([[-.8, .8, .8, -.8]]); else if (k === 12) lines([[-.8, -.8, .8, .8]]); else if (k === 9) lines([[-1, -.45, 1, -.45], [-1, .45, 1, .45]]);
+    else if (k === 13) lines([[-1, -.4, 0, .5], [0, .5, 1, -.4]]); else if (k === 14) lines([[-.4, -1, .5, 0], [.5, 0, -.4, 1]]); else if (k === 15) lines([[.4, -1, -.5, 0], [-.5, 0, .4, 1]]);
+    else if (k === 16) { g.moveTo(x, y + r); g.lineTo(x + r, y - r * .7); g.lineTo(x - r, y - r * .7); g.closePath(); g.fill(); } else if (k === 17) { g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); }
+    else if (k === 18) lines([[-.9, .5, .9, .5], [0, -.8, 0, .5]]); else if (k === 19) lines([[-.9, -.5, .9, -.5], [0, -.5, 0, .8]]); else if (k === 20) { g.moveTo(x, y - r); g.lineTo(x + r * .8, y); g.lineTo(x, y + r); g.lineTo(x - r * .8, y); g.closePath(); g.fill(); } else g.strokeRect(x - r * .7, y - r * .7, r * 1.4, r * 1.4);
   }
   /* The hive: whole when it is at the front or on a hook, low when it waits further back. o: low, marks, flip (mark on the right), squash (0 to 1), turn. */
   const TALL = [[-29, 13, 15], [-19, 21, 17], [-6, 28, 18], [7, 25, 17]], LOW = [[-12, 22, 14], [-2, 26, 15]];
