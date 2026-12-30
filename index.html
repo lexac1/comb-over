@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Comb Over</title>
-<meta name="build" content="5abbae1f3ffd">
+<meta name="build" content="be1e42f161df">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f4ecdb">
+<meta name="theme-color" content="#fff1cf">
 <meta name="description" content="A relaxing bee puzzle. No ads, nothing to buy.">
 <link rel="icon" href="tab.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -13,9 +13,9 @@
 <meta property="og:image" content="https://lexac1.github.io/comb-over/icon-512.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <style>
-:root{--bg:#f4ecdb;--tray:#e6dbc3;--win:#ffb300;--on:#3b2a17;--card:#ffffff;--lip:#c9ba9b;--ink:#2e1405;--sub:#7a3b00;--key:#ffd400;--keylip:#d19a00;--slot:#d8cbb0;--board:#ddd0b6;--boardlip:#b9a98a;--hole:#bcae92;--tie:#ff8a00;--well:#e9dfca;--edge:#6b5a45;--go:#008f35;--golip:#005e23;--pick:#0a4bff;--picklip:#0630a8;--red:#f5141d;color-scheme:light}
-:root[data-look=dusk]{--bg:#2a2a38;--tray:#363647;--win:#2408a0;--on:#ffffff;--card:#4a4a5e;--lip:#1a1a25;--ink:#ffffff;--sub:#dcdce8;--key:#6a3dff;--keylip:#2f0fa0;--slot:#22222e;--board:#48485b;--boardlip:#1d1d29;--hole:#1f1f2b;--well:#2a2a38;--edge:none;--pick:#ffd400;--picklip:#b88a00;color-scheme:dark}
-:root[data-look=orchard]{--bg:#e6efd9;--tray:#d4e2c0;--win:#a4e61e;--on:#1e3312;--lip:#afc295;--ink:#10300a;--sub:#2f5a00;--key:#c8f53c;--keylip:#8dbb14;--slot:#c4d5ad;--board:#c9d9b3;--boardlip:#a1b586;--hole:#a7ba8d;--well:#dce8cb}
+:root{--bg:#fff1cf;--tray:#fde4b0;--win:#ffe09a;--on:#3b2410;--card:#ffffff;--lip:#e8c98c;--ink:#2e1405;--sub:#7a3b00;--key:#ffd400;--keylip:#d19a00;--slot:#f3d397;--board:#f8dba3;--boardlip:#e0b469;--hole:#e2bd7f;--tie:#4a2c5e;--well:#fbe9c4;--edge:#a07a3c;--go:#008f35;--golip:#005e23;--pick:#0a4bff;--picklip:#0630a8;--red:#f5141d;color-scheme:light}
+:root[data-look=orchard]{--bg:#ffe3cc;--tray:#ffcfab;--win:#ffcda6;--lip:#eeab7c;--slot:#f8b98d;--board:#ffc499;--boardlip:#e8945c;--hole:#eba676;--well:#ffe3cf;--edge:#a35a2c}
+:root[data-look=dusk]{--bg:#e2f2ff;--tray:#c8e4fc;--win:#bfe0fb;--on:#0f2c47;--lip:#9cc6e8;--ink:#0f2740;--sub:#1d4f7c;--slot:#aed4f3;--board:#b4d9f7;--boardlip:#7fb3dd;--hole:#8fbfe6;--well:#dbedfb;--edge:#4b7da6}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Fredoka,ui-rounded,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -28,14 +28,13 @@ button:focus-visible{outline:3px solid var(--pick);outline-offset:3px}
 button:active:not(:disabled){transform:translateY(4px);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
 button[aria-pressed=true]{background:var(--pick);color:#fff;box-shadow:0 4px 0 var(--picklip)}
-:root[data-look=dusk] button[aria-pressed=true]{color:#3a2412}
 [hidden]{display:none!important}
 .i{width:24px;height:24px;display:block;flex:none;fill:currentColor}.l{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
 header>*{height:44px;background:var(--card);border-radius:22px;box-shadow:0 5px 0 var(--lip);display:flex;align-items:center;margin:0}
 #menu{width:48px;padding:0;min-height:0;border-radius:16px;justify-content:center;box-shadow:0 5px 0 var(--lip)}#menu:active{box-shadow:none;transform:translateY(5px)}
 #lv{flex:1;gap:12px;padding:0 9px 0 18px;font-size:19px;font-weight:700;white-space:nowrap}
 #track{flex:1;height:24px;border-radius:12px;background:var(--well);position:relative;overflow:hidden;font-size:14px;font-weight:600;line-height:25px;text-align:center}
-#bar{position:absolute;inset:0 auto 0 0;width:0;background:#12cf5a;border-radius:12px;transition:width .35s cubic-bezier(.2,1.3,.4,1)}#track.over #bar{background:#ff7f00}#mv{position:relative;color:var(--ink)}:root[data-look=dusk] #bar{background:#009a3a}:root[data-look=dusk] #track.over #bar{background:#a56a08}
+#bar{position:absolute;inset:0 auto 0 0;width:0;background:#12cf5a;border-radius:12px;transition:width .35s cubic-bezier(.2,1.3,.4,1)}#track.over #bar{background:#ff7f00}#mv{position:relative;color:var(--ink)}
 #lives{padding:0 16px 0 13px;gap:7px;font-size:19px;font-weight:700}#lives .i{color:var(--red)}
 .pop{animation:pop .4s cubic-bezier(.2,1.8,.4,1)}@keyframes pop{0%{scale:1}35%{scale:1.28}}
 footer button{flex:5 1 0;background:none;box-shadow:none;padding:0;margin:0;color:var(--on);font-size:13px;line-height:1.15;display:grid;justify-items:center;gap:9px;border-radius:19px;white-space:nowrap}
@@ -45,7 +44,7 @@ footer b .i{width:30px;height:30px}
 footer button:active:not(:disabled) b{transform:translateY(5px);box-shadow:0 0 0 var(--d)}
 /* Undo and Hint are free and quieter; the four power-ups carry the colour. */
 #undo,#hint{flex-grow:4;--f:var(--card);--d:var(--lip);--t:var(--ink)}#undo b,#hint b{width:min(46px,100% - 4px)}#undo .i,#hint .i{width:26px;height:26px}#hint{margin-right:6px}
-#k-hook{--f:#ff7f00;--d:#a34d00}#k-clear{--f:#a23bff;--d:#6414ad}#k-swap{--f:#0a4bff;--d:#052c9c}#k-fast{--f:#f5141d;--d:#990a10}:root[data-look=dusk] #k-swap{--f:#2f7dff}
+#k-hook{--f:#ff7f00;--d:#a34d00}#k-clear{--f:#a23bff;--d:#6414ad}#k-swap{--f:#0a4bff;--d:#052c9c}#k-fast{--f:#f5141d;--d:#990a10}
 footer button:disabled{opacity:1}footer button:disabled .i,footer .none .i{opacity:.45}footer button:disabled b,footer .none b{background:var(--slot);box-shadow:0 5px 0 var(--slot);color:var(--on)}
 footer button[aria-pressed=true]{background:none;color:var(--on)!important;box-shadow:none}footer button[aria-pressed=true] b{transform:translateY(5px);box-shadow:0 0 0 3px var(--on)}
 .count{position:absolute;right:-6px;top:-8px;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:#fff;color:#2e1405;font-size:14px;line-height:21px;border:2.5px solid var(--tray);text-align:center;font-weight:700}
@@ -146,5 +145,5 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <script src="deals.js?v=05a4c130"></script>
 <script src="rules.js?v=8c89ed06"></script>
 <script src="art.js?v=7f9400c8"></script>
-<script src="game.js?v=026029ee"></script>
+<script src="game.js?v=aacfd42a"></script>
 </body></html>
