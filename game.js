@@ -76,9 +76,22 @@ function tone(f, v = .05) {
   } catch {}
 }
 
+/* A phone held sideways: which way it was turned, or none. The page is turned back by the same amount, so the game never seems to rotate. */
+const side = matchMedia('(orientation:landscape) and (pointer:coarse) and (max-height:500px)'), root = document.documentElement;
+function upright() {
+  const a = window.orientation ?? screen.orientation?.angle ?? 90;
+  if (side.matches) root.dataset.turn = a === 270 || a === -90 ? 'right' : 'left'; else delete root.dataset.turn;
+}
+side.addEventListener('change', upright); addEventListener('orientationchange', upright); screen.orientation?.addEventListener?.('change', upright); upright();
+/* Where a touch lands on the canvas, whichever way the page is turned. */
+function local(e) {
+  const b = cv.getBoundingClientRect(), t = root.dataset.turn;
+  return t === 'left' ? [b.bottom - e.clientY, e.clientX - b.left] : t === 'right' ? [e.clientY - b.top, b.right - e.clientX] : [e.clientX - b.left, e.clientY - b.top];
+}
+
 /* Sizes: the picture takes about 90% of the width so its cells can be counted; hives are about 13% of the width, four across. */
 function size() {
-  const b = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 3), W = b.width, H = b.height;
+  const dpr = Math.min(devicePixelRatio || 1, 3), W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const pw = Math.min(W, 520), deep = Math.max(...L.cols.map(c => c.length)), pic = Math.min(pw * .84, H * .46), hk = Math.min(96, H * .14);
   const room = H - pic - hk - 46, row = Math.min(pw * .135, room / deep), spare = Math.max(0, room - row * deep), u = Math.min(pw * .9 / (NC + .5), (pic - 18) / ((NR - 1) * .866 + 1.16));
@@ -289,7 +302,7 @@ function draw(now) {
 let look4 = { k: -1, till: 0 };
 const reached = i => CELLS[i].edge || CELLS[i].in.some(v => gone[v]);
 cv.addEventListener('pointerdown', e => {
-  if (over) return; const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let hit = -1, best = G.u * .8;
+  if (over) return; const [x, y] = local(e); let hit = -1, best = G.u * .8;
   CELLS.forEach((_, i) => { const p = spotPos(i), d = Math.hypot(p.x - x, p.y - y); if (d < best) { best = d; hit = i; } });
   if (hit < 0 || gone[hit] || look4.k === L.k[hit] && performance.now() < look4.till) { look4 = { k: -1, till: 0 }; return; }
   const k = L.k[hit], all = CELLS.map((_, i) => i).filter(i => L.k[i] === k && !gone[i]);

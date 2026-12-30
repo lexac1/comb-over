@@ -43,6 +43,14 @@ dialog p{margin:0 0 14px}
 #album{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
 #album button{height:auto;padding:4px;font-size:14px}#album canvas,#winpic{width:100%;display:block}
 #winpic{max-width:240px;margin:0 auto 10px}
+/* A phone on its side: Safari cannot be told to stay upright, so the page is turned back and the game stays put on the phone. game.js sets data-turn. */
+:root[data-turn]{overflow:hidden}
+:root[data-turn] body{position:fixed;left:0;top:0;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0}
+:root[data-turn=left] body{transform:rotate(-90deg) translateX(-100%)}
+:root[data-turn=right] body{transform:rotate(90deg) translateY(-100%)}
+:root[data-turn] dialog{width:min(92vh,400px);max-height:88vw}
+:root[data-turn=left] dialog{rotate:-90deg}
+:root[data-turn=right] dialog{rotate:90deg}
 </style></head><body>
 <header><h1>Comb Over</h1><span id="lv"></span><span id="lives" role="img"></span><button id="menu">Menu</button></header>
 <main><canvas id="c" aria-hidden="true"></canvas><div id="taps"></div><div id="say" role="status"></div></main>
@@ -59,5 +67,5 @@ dialog p{margin:0 0 14px}
 <div class="row"><button id="shut">Back to the bees</button></div></dialog>
 <script src="pictures.js?v=f74c10dc"></script>
 <script src="rules.js?v=cd992922"></script>
-<script src="game.js?v=3abca39a"></script>
+<script src="game.js?v=2f08d011"></script>
 </body></html>
