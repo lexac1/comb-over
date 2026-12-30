@@ -32,8 +32,29 @@ function start(n, keep) {
   $('taps').innerHTML = '';
   L.cols.forEach((_, i) => { const b = document.createElement('button'); b.id = 't' + i; b.onpointerdown = e => { if (e.button) return; e.preventDefault(); press(i); }; b.onclick = e => { if (!e.detail) press(i); }; $('taps').append(b); }); /* touch counts at once, so a sliding finger can't lose it; click is for keyboards */
   say(n === 1 && !keep ? 'Tap a hive to send its bees out' : L.name + ': ' + L.hooks + ' hooks');
-  snap(); size(); save();
+  snap(); size(); save(); renew();
 }
+
+/* Newer versions: look for one on opening, on coming back and after a win. Reload only on a picture with no taps yet, so nothing is interrupted. */
+const BUILD = document.querySelector('meta[name=build]')?.content; let newer = '', asked = 0;
+async function check() {
+  if (!BUILD || BUILD === 'dev' || document.hidden || Date.now() - asked < 60e3) return; asked = Date.now();
+  try {
+    /* 'reload' also refreshes the browser's own copy, so the reload below gets the new page and not the old one again. */
+    const r = await fetch(location.href.split('#')[0], { cache: 'reload' }); if (!r.ok) return;
+    const b = (await r.text()).match(/<meta name="build" content="(\w+)">/)?.[1]; newer = b && b !== BUILD ? b : ''; renew();
+  } catch {} /* offline: try again next time */
+}
+function renew() {
+  if (!newer || sv.moves.length || over || document.querySelector('dialog[open]')) return;
+  try {
+    /* Once per version, and only if the game is safely saved. */
+    if (sessionStorage.getItem('comb-over-tried') === newer || JSON.parse(localStorage.getItem(KEY))?.n !== sv.n) return;
+    sessionStorage.setItem('comb-over-tried', newer);
+  } catch { return; }
+  location.reload();
+}
+document.addEventListener('visibilitychange', check); addEventListener('pageshow', check); setInterval(check, 10 * 60e3);
 /* Put the screen in step with the rules, with no bees in the air. */
 function snap() {
   bees = []; puffs = []; petals = []; over = null; glow = next = -1; dirty = true; look4.k = -1; document.body.dataset.end = '';
@@ -318,6 +339,7 @@ function lost() {
   $('lundo').disabled = $('lagain').disabled = out; $('lalbum').hidden = !out || !sv.done.length;
 }
 function won() {
+  check();
   if (S.left) return;
   const again = replayed(), hard = L.tag === 'Tricky' || L.tag === 'Wicked', f = again || sv.help ? 0 : hard ? 2 : 1, l = (again || hard) && sv.lives < MAX ? 1 : 0;
   if (!again) sv.done.push(L.n);
