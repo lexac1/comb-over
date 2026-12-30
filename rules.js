@@ -82,14 +82,27 @@ function playout(s, R) {
   return first;
 }
 
-/* Difficulty is the share of sensible random games that win. Two gentle starts, then waves. */
-const AIM = [.5, .3, .95, .8, .6, .4, .9, .12];
+/* A player who looks one tap ahead: takes the hive that leaves the most hooks free, and slips one time in five. */
+function careful(s, R) {
+  s = copy(s);
+  while (s.left) {
+    const l = legal(s); if (!l.length) return false;
+    let best = null, top = -1;
+    if (l.length > 1 && R() < .2) { const g = l.filter(i => s.heap[s.cols[i][0].k].length), p = g.length ? g : l; tap(s, p[R() * p.length | 0]); continue; }
+    for (const i of l) { const c = copy(s); tap(c, i); const v = c.left ? free(c) * 1000 + s.left - c.left + R() : 1e9; if (v > top) { top = v; best = c; } }
+    s = best;
+  }
+  return true;
+}
+/* Difficulty is how often that player wins. One picture to learn on, one to warm up, then waves of hard ones. */
+const AIM = [.15, .35, .5, .2, .4, .1, .45, .05];
 function level(n) {
-  const k = paint(n), R = mul(n * 7919 + 3), kinds = [...new Set(k)], aim = n < 3 ? 1 : AIM[n % 8];
+  const k = paint(n), R = mul(n * 7919 + 3), kinds = [...new Set(k)], aim = n === 1 ? 1 : n === 2 ? .7 : AIM[n % 8];
   let best = null;
-  const off = L => Math.abs((L.ease || 2) - aim);
+  /* Too easy counts double: a hard picture may miss low, not high. */
+  const off = L => L.ease > aim ? 2 * (L.ease - aim) : aim - L.ease;
   /* Harder pictures look for fewer hooks, uneven stacks and colours buried deep. */
-  for (let hooks = aim > .7 ? 5 : aim > .35 ? 4 : 3; hooks >= (aim < .45 ? 2 : 3); hooks--) for (let tries = 0, ok = 0; tries < 120 && ok < 36 && !(best && off(best) < .08); tries++) {
+  for (let hooks = aim > .7 ? 5 : aim > .3 ? 4 : 3; hooks >= (aim < .7 ? 2 : 3); hooks--) for (let tries = 0, ok = 0; tries < 400 && ok < 70 && !(best && off(best) < .06); tries++) {
     const plan = aim > .7 ? .9 : .35 + R() * .5, lean = aim > .7 ? 0 : R() * 4 | 0;
     const bag = [], seq = [];
     for (const c of kinds) {
@@ -97,7 +110,7 @@ function level(n) {
       for (let p = Math.max(1, Math.round(m / 34)); p; p--) { const z = p === 1 ? m : Math.max(5, Math.round(m / p + (R() - .5) * 16)); bag.push({ k: c, n: z }); m -= z; }
     }
     /* Play a winning game first, then deal the hives in that order: beatable by construction. */
-    const s = fresh(k, hooks, []), ties = n < 3 ? 0 : 1 + (n % 3); let tied = 0;
+    const s = fresh(k, hooks, []), ties = n < 3 ? 0 : 2 + (n % 3); let tied = 0;
     const draw = () => { const good = bag.filter(o => s.heap[o.k].length), f = good.length && R() < plan ? good : bag, o = f[R() * f.length | 0]; bag.splice(bag.indexOf(o), 1); return o; };
     while (bag.length && free(s)) {
       const group = [draw()];
@@ -116,10 +129,15 @@ function level(n) {
     if (order.length < seq.length || cols.flat().length < seq.flat().length) continue;
     ok++;
     const L = { n, k, hooks, cols, order, name: picOf(n)[0] }, st = fresh(k, hooks, cols);
-    let w = 0; for (let i = 0; i < 16; i++) if (playout(st, R) !== null) w++;
-    L.ease = w / 16;
-    if (!best || off(L) < off(best)) best = L;
+    /* A few games throw out the far misses, then more games settle the number. */
+    let w = 0, m = 0; for (const upto of [8, 40]) { for (; m < upto; m++) if (careful(st, R)) w++; if (Math.abs(w / m - aim) > .3) break; }
+    L.ease = w / m;
+    if (best && off(L) >= off(best)) continue;
+    /* Never one that is all but hopeless: that player wins now and then, and so does chance, so Hint has a way to find. */
+    if (best && !L.ease) continue;
+    let luck = false; for (let i = 0; i < 80 && !luck; i++) luck = playout(st, R) !== null;
+    if (luck || !best) { best = L; if (!luck || !L.ease) L.ease = 2; }
   }
-  best.tag = best.ease >= .85 ? 'Gentle' : best.ease >= .55 ? 'Steady' : best.ease >= .25 ? 'Tricky' : 'Wicked';
+  best.tag = best.ease >= .8 ? 'Gentle' : best.ease >= .5 ? 'Steady' : best.ease >= .2 ? 'Tricky' : 'Wicked';
   return best;
 }

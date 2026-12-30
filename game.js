@@ -7,7 +7,8 @@ const LOOKS = { honey: 'Honey', dusk: 'Dusk', orchard: 'Orchard' }, INK = '#3a24
 /* PACE: picture widths a bee flies per second. */
 const MAX = 5, REST = 8 * 60e3, PACE = .6, FAST = 2.5, KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
-const sv = { cells: N, n: 1, moves: [], done: [], look: 'honey', snd: true, mk: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false };
+const DEAL = 2; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
+const sv = { cells: N, deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, mk: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false };
 /* hung: the hive you see on each hook. seat: which of those hives each hook in the rules means. by: the hive whose bee is after a cell. */
 let L, S, G = {}, bees = [], hung = [], seat = [], gone = [], by = [], puffs = [], petals = [], clock = 0, last = 0, over = null, glow = -1, next = -1, shake = [-1, 0], dirty = true, toned = 0, ac;
 const comb = document.createElement('canvas'), wings = [0, 1].map(() => document.createElement('canvas'));
@@ -349,8 +350,8 @@ function boot(hot) {
     /* The boards changed size, so an older save keeps its album, lives and fast flights but starts its picture again. */
     if (!o && (o = JSON.parse(localStorage.getItem(OLD)))) Object.assign(o, { moves: [], stuck: false, help: false });
   } catch {}
-  if (o && o.moves?.length && o.cells !== N) Object.assign(o, { moves: [], stuck: false, help: false });
-  if (o) Object.assign(sv, o, { cells: N }); look(); start(sv.n, true); requestAnimationFrame(t => { last = t; frame(t); });
+  if (o && (o.cells !== N || o.deal !== DEAL)) Object.assign(o, { moves: [], stuck: false, help: false });
+  if (o) Object.assign(sv, o, { cells: N, deal: DEAL }); look(); start(sv.n, true); requestAnimationFrame(t => { last = t; frame(t); });
 }
 boot();
 }
