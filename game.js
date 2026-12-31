@@ -479,7 +479,7 @@ const emblem = z => z.t === 'm' ? medal(z.m.c, z.m.at[z.i]) : cup(z.t === 'p' ? 
 function ghost(c, n) { const k = paint(n), x = c.getContext('2d'), u = c.width / wide(); ART.box(x, 0, 0, c.width, u * tall(), c.width * .0735, V.board); CELLS.forEach((v, i) => { if (k[i] === BLACK || k[i] === KEYS.indexOf('navy')) ART.hex(x, c.width / 2 + (v.x - MX) * u, u * (tall() / 2 + (v.y - MY) * .866), u * .6, V.slot); }); }
 function slotFor(n, i, tag = 'span') { const e = document.createElement(tag), c = document.createElement('canvas'), got = sv.done.includes(n); c.width = 200; c.height = 181; e.className = 'slot' + (got ? ' s' + (sv.stars[n] || 1) : ''); e.style.setProperty('--i', i); e.append(c); if (got) mini(c, paint(n)); else { ghost(c, n); e.insertAdjacentHTML('beforeend', `<span class="q">${n}</span>`); } return e; }
 const back4 = () => grid(sizeOf(L.n, L.base));
-let queue = [], goOn = false, opened = '', shown4 = 0;
+let paying = 0, queue = [], goOn = false, opened = '', shown4 = 0;
 /* Pays every key at once, so closing the game in the middle of the fun loses nothing. */
 function award(keys) { sv.won ??= {}; const out = keys.map(k => TROPHY.prize(k)); for (const z of out) { sv.won[z.key] = 1; pay(z.coins); for (const k of z.items) give(k); } return out; }
 const gifts = zs => { const n = {}; let c = 0; for (const z of zs) { c += z.coins; for (const k of z.items) n[k] = (n[k] || 0) + 1; } return [['bonus', c + ' coins'], ...Object.entries(n).map(([k, v]) => [k, KIT[k].name + (v > 1 ? ' ×' + v : '')])]; };
@@ -489,11 +489,51 @@ function show(zs) {
   const z = zs[0], many = zs.length > 1; document.querySelector('#prize .bigcup').innerHTML = emblem(many ? zs.find(v => v.t !== 'm') || z : z);
   $('zt').textContent = many ? zs.length + ' trophies' : z.title; $('zp').textContent = many ? 'You had already earned these.' : z.sub; $('zs').innerHTML = ''; $('zs').className = many ? 'manycups' : 'slots' + (z.b?.pages[z.i]?.length > 4 ? ' five' : '');
   if (many) zs.slice(0, 18).forEach((v, i) => { $('zs').insertAdjacentHTML('beforeend', emblem(v)); $('zs').lastElementChild.style.setProperty('--i', i); }); else if (z.b && z.t !== 'b') { z.b.pages[z.i].forEach((n, i) => $('zs').append(slotFor(n, i))); back4(); }
-  $('got').innerHTML = chips(gifts(zs)); $('prize').showModal(); shown4 = performance.now(); refresh();
+  paying = owed(zs); $('got').innerHTML = chips(gifts(zs)); purse4(Math.max(0, sv.coins - owed(queue) - paying)); $('prize').showModal(); shown4 = performance.now(); refresh();
   petals = Array.from({ length: 34 }, () => ({ x: Math.random(), wait: Math.random() * 2200, r: 6 + Math.random() * 7, sway: Math.random() * 7, c: ['#ff33a6', '#ffffff', '#a23bff', '#f5141d'][Math.random() * 4 | 0] }));
   [523, 659, 784, 1046, 1318].forEach((n, i) => setTimeout(() => tone(n, .08), 120 + i * 110));
 }
-function collect() { $('prize').close(); [784, 1046].forEach((f, i) => setTimeout(() => tone(f, .06), i * 80)); if (queue.length) return show([queue.shift()]); if (goOn) { goOn = false; $('next').click(); } else if ($('troph').open) shelf(opened); }
+/* Every button gives under the finger and springs back. A greyed one shakes its head. A button that its own tap takes away pops where it stood. */
+const face = b => b.closest('footer') ? b.querySelector('b') : b, give4 = f => Math.min(.12, 14 / Math.max(1, f.offsetWidth)), SOFT = 'cubic-bezier(.3,.7,.4,1)';
+let held = null;
+const spring = f => { const d = give4(f); f.animate({ scale: [1 - d, 1 + d * .75, 1 - d * .3, 1], offset: [0, .38, .7, 1], easing: SOFT }, 400); };
+const letGo = () => { if (held) { held.a.cancel(); spring(held.f); held = null; } };
+const within = (e, b) => { const r = b.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+addEventListener('touchstart', () => {}, { passive: true }); /* without this an iPhone never shows a button as pressed */
+if (!calm) {
+  addEventListener('pointerdown', e => {
+    const t = e.target instanceof Element ? e.target : null, b = t?.closest('button'); letGo(); if (!t || t.closest('#taps')) return;
+    if (b) { const f = face(b); held = { f, a: f.animate({ scale: 1 - give4(f) }, { duration: 60, fill: 'forwards', easing: 'ease-out' }) }; return; }
+    const no = [...t.querySelectorAll('button:disabled')].find(b => !b.closest('#taps') && within(e, b)); if (no) { face(no).animate({ translate: [0, '-6px', '6px', '-4px', '3px', 0] }, 300); tone(196, .04); }
+  }, true);
+  for (const k of ["pointerup", "pointercancel"]) addEventListener(k, letGo, true); addEventListener("blur", letGo);
+  addEventListener('click', e => {
+    const b = e.target instanceof Element && e.target.closest('button'); if (!b || b.closest('#taps') || root.dataset.turn) return; if (!e.detail) spring(face(b));
+    const r = b.getBoundingClientRect(), up = b.parentElement, i = [...up.children].indexOf(b), c = b.closest('footer') || b.querySelector('canvas') ? null : b.cloneNode(true), css = getComputedStyle(b);
+    if (c) { c.disabled = true; for (const k of ['color', 'background', 'borderRadius', 'boxShadow', 'font', 'display', 'padding', 'gap', 'alignItems', 'justifyContent', 'placeItems', 'gridTemplateColumns', 'textAlign']) c.style[k] = css[k]; Object.assign(c.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', right: 'auto', bottom: 'auto', margin: 0, border: 0, minHeight: 0, maxWidth: 'none', opacity: 1, pointerEvents: 'none', overflow: 'visible', animation: 'none', boxSizing: 'border-box' }); }
+    setTimeout(() => {
+      if (b.isConnected && b.getClientRects().length) return; const next = up.isConnected && up.getClientRects().length && up.children[i]; if (next?.tagName === 'BUTTON') return spring(next); /* the panel was drawn again: the new button carries on */
+      if (!c || !c.showPopover) return; c.removeAttribute('id'); c.popover = 'manual'; c.setAttribute('aria-hidden', 'true'); document.body.append(c); c.showPopover(); const end = () => c.remove(), a = c.animate({ scale: [1 - give4(b) || .95, 1.1], opacity: [1, 0] }, { duration: 230, easing: 'ease-out', fill: 'forwards' }); a.onfinish = end; a.oncancel = end;
+    });
+  }, true);
+}
+/* Collect: the coins jump out of their chip and into the purse, which counts up. A second tap skips to the end. */
+let leaving = null;
+const owed = zs => zs.reduce((n, z) => n + z.coins, 0);
+function purse4(n) { $('zpurse').lastElementChild.textContent = n; }
+function collect() {
+  if (leaving) return leaving(); const all = sv.coins - queue.reduce((n, z) => n + z.coins, 0), from = Math.max(0, all - paying); if (calm) { purse4(all); return done4(); }
+  const box = $('prize'), at = e => { let x = e.offsetWidth / 2, y = e.offsetHeight / 2; for (; e && e !== box; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; }, chips = [...$('got').children], bits = [], waits = [], late = (f, t) => waits.push(setTimeout(f, t));
+  const [mid, zy] = at($('zpurse')), zx = mid - $('zpurse').offsetWidth / 2 + 22, n = Math.min(12, 6 + paying / 40 | 0); let home = 0;
+  leaving = () => { leaving = null; waits.forEach(clearTimeout); bits.forEach(b => b.remove()); purse4(all); done4(); };
+  const toss = (html, cls, [x, y], wait, land) => { const e = document.createElement('span'), a = Math.random() * 6.3, d = 34 + Math.random() * 46; e.className = 'toss ' + cls; e.innerHTML = html; box.append(e); bits.push(e); const go = (px, py, s) => `translate(${px}px,${py}px) translate(-50%,-50%) scale(${s})`;
+    e.animate([{ transform: go(x, y, .3), opacity: 0 }, { transform: go(x, y, .5), opacity: 1, offset: .02 }, { transform: go(x + Math.cos(a) * d, y + Math.sin(a) * d * .8, 1.15), offset: .36, easing: 'ease-in' }, { transform: go(zx, zy, .75), opacity: 1, offset: .97 }, { transform: go(zx, zy, .4), opacity: 0 }], { duration: 620, delay: wait, fill: 'both', easing: 'ease-out' }); late(land, wait + 600); };
+  document.querySelector('#prize .bigcup').animate({ translate: [0, '0 -16px', 0], rotate: ['0deg', '-5deg', '4deg', '0deg'] }, { duration: 460, easing: SOFT }); chips.forEach((c, i) => c.animate({ scale: [1, 1.12, 0] }, { duration: 260, delay: i * 70, fill: 'forwards', easing: 'ease-in' }));
+  if (paying) for (let i = 0; i < n; i++) toss(pic('coin'), '', at(chips[0]), i * 42, () => { home++; purse4(Math.round(from + paying * home / n)); bump($('zpurse')); tone(880 + home * 60, .045); });
+  chips.slice(paying ? 1 : 0).forEach((c, i) => toss(c.querySelector('.disc').outerHTML, 'tool', at(c), 90 + i * 90, () => bump($('zpurse'))));
+  late(() => leaving?.(), 620 + n * 42 + 260);
+}
+function done4() { $('prize').close(); if (queue.length) return show([queue.shift()]); if (goOn) { goOn = false; $('next').click(); } else if ($('troph').open) shelf(opened); }
 /* The win screen: the page this picture belongs to. The picture flies off its frame into its place, then the count goes up. better: it was new, or got more stars. */
 function pageOf(n, better, zs) {
   const w = TROPHY.PLACE[n], e = $('wset'); queue = zs; goOn = false; e.hidden = !w; if (!w) return; const p = TROPHY.page(sv, w.b, w.i), miss = p.of.length - p.got.length, moving = better && !calm;

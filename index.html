@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Comb Over</title>
-<meta name="build" content="dcedcb208c47">
+<meta name="build" content="ffd05e8ea7fc">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fff1cf">
 <meta name="description" content="A relaxing bee puzzle. No ads, nothing to buy.">
@@ -24,6 +24,7 @@ header{gap:9px;padding:12px 14px 9px}
 /* The tray runs edge to edge under the tool keys. */
 footer{padding:12px 10px 10px;gap:4px;background:var(--trayveil);box-shadow:0 0 0 100vmax var(--trayveil);clip-path:inset(0 -100vmax)}
 button{font:inherit;font-weight:600;color:var(--ink);background:var(--key);border:0;border-radius:16px;min-height:46px;padding:6px 14px;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 0 var(--keylip);margin-bottom:4px}
+button:disabled{pointer-events:none}#taps button{pointer-events:auto}
 button:focus-visible{outline:3px solid var(--pick);outline-offset:3px}
 button:active:not(:disabled){transform:translateY(4px);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
@@ -101,6 +102,11 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 #win[open] .on{animation:slam .42s cubic-bezier(.3,.6,.3,1) both;animation-delay:calc(.55s + var(--i)*.28s)}@keyframes slam{0%{scale:2.5;opacity:0}40%{scale:.84;opacity:1}65%{scale:1.1}100%{scale:1}}
 #win[open] .chip{animation:chip .36s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(1.7s + var(--i)*.12s)}@keyframes chip{from{scale:0}}
 #next{animation:chip .4s cubic-bezier(.2,1.6,.4,1) both;animation-delay:.9s}}
+/* The one button that moves things on breathes until it is tapped. */
+@media(prefers-reduced-motion:no-preference){button{transition:transform .08s,box-shadow .08s}@keyframes breathe{0%,56%,100%{scale:1}72%{scale:1.045}86%{scale:.985}}#win[open] #next,#prize[open] #zgo{animation:chip .4s cubic-bezier(.2,1.6,.4,1) .9s both,breathe 2.4s ease-in-out 2s infinite}#tp>.go,#lose[open] #lundo:enabled{animation:breathe 2.4s ease-in-out 1s infinite}}
+#prize .sheet{position:relative;z-index:1}
+#zpurse{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:1;display:flex;align-items:center;gap:6px;background:var(--card);border-radius:18px;box-shadow:0 5px 0 var(--lip);padding:8px 14px 8px 10px;font-size:18px;font-weight:700;line-height:1.3}#zpurse .i{width:24px;height:24px}
+.toss{position:absolute;left:0;top:0;pointer-events:none;z-index:3}.toss .i{width:30px;height:30px;display:block}.toss .disc{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff}.toss .disc .i{width:22px;height:22px}
 /* Trophies: a book of pictures, four to a page. */
 .sets{background:var(--card);border-radius:22px;box-shadow:0 5px 0 var(--lip);padding:9px 12px 10px;width:min(100%,340px);margin:0;min-height:0;text-align:left;display:block;color:var(--ink)}
 .sets:active:not(:disabled){box-shadow:0 5px 0 var(--lip);transform:none}
@@ -173,7 +179,7 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <main><canvas id="c" aria-hidden="true"></canvas><div id="taps"></div><div id="say" role="status"></div></main>
 <footer><button id="undo"><b><svg class="i l"><use href="#i-undo"/></svg></b>Undo</button><button id="hint"><b><svg class="i"><use href="#i-bulb"/></svg></b>Hint</button><button id="k-hook"><b><svg class="i l"><use href="#i-hook"/></svg><span class="count"></span></b>Hook</button><button id="k-clear"><b><svg class="i"><use href="#i-clear"/></svg><span class="count"></span></b>Colour</button><button id="k-swap"><b><svg class="i l"><use href="#i-swap"/></svg><span class="count"></span></b>Swap</button><button id="k-fast"><b><svg class="i"><use href="#i-bolt"/></svg><span class="count"></span></b>Fast</button></footer>
 <dialog id="win"><div class="sheet"><div class="frame"><canvas id="winpic" width="720" height="650"></canvas><h2 id="wt" tabindex="-1" autofocus></h2></div><div id="stars" role="img"></div><div id="pts"><svg class="i"><use href="#i-coin"/></svg><span id="pn"></span></div><p id="wp"></p><button id="wset" class="sets" hidden></button><div id="wg"></div><button id="next" class="go">Next level<svg class="i l"><use href="#i-next"/></svg></button></div><canvas id="fx" aria-hidden="true"></canvas></dialog>
-<dialog id="prize" class="full-page"><div class="sheet"><div class="bigcup"></div><h2 id="zt" tabindex="-1" autofocus></h2><p id="zp"></p><div id="zs" class="slots"></div><div id="got"></div><button id="zgo" class="go">Collect</button></div><canvas id="fx2" aria-hidden="true"></canvas></dialog>
+<dialog id="prize" class="full-page"><div id="zpurse"><svg class="i"><use href="#i-coin"/></svg><span></span></div><div class="sheet"><div class="bigcup"></div><h2 id="zt" tabindex="-1" autofocus></h2><p id="zp"></p><div id="zs" class="slots"></div><div id="got"></div><button id="zgo" class="go">Collect</button></div><canvas id="fx2" aria-hidden="true"></canvas></dialog>
 <dialog id="troph" class="full-page"><div id="tp"></div></dialog>
 <dialog id="view"><canvas id="vpic" width="720" height="650"></canvas><h2 id="vt" tabindex="-1" autofocus></h2><div class="st"></div><button id="vplay" class="go">Play again</button><div class="row" style="margin-top:14px"><button id="vshut">Close</button></div></dialog>
 <dialog id="lose"><div class="big"><svg class="i"><use href="#i-heart"/></svg></div><h2 tabindex="-1" autofocus>The hooks are blocked</h2><p>The hives on them have nothing left within reach, and no other hive can leave.</p><p id="lp"></p><button id="lundo" class="go">Undo one move</button><div class="row" style="margin-top:16px"><button id="lagain">Restart</button><button id="lalbum">Trophies</button></div></dialog>
@@ -198,5 +204,5 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <script src="rules.js?v=3efba0b9"></script>
 <script src="trophies.js?v=85ad3b30"></script>
 <script src="art.js?v=61705d6e"></script>
-<script src="game.js?v=a1c8e9aa"></script>
+<script src="game.js?v=224d9782"></script>
 </body></html>
