@@ -7,7 +7,7 @@ const LOOKS = { honey: 'Cream', orchard: 'Peach', dusk: 'Sky' }, INK = '#3a2016'
 /* PACE: picture widths a bee flies per second. */
 const MAX = 5, REST = 20 * 60e3, PACE = .38, FAST = 3.5, RUSH = 6, LAST = 200, KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
-const DEAL = 7; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
+const DEAL = 8; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
 const sv = { deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, mk: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false, base: 1, now: 1, mix: false, used: 0, wins: 0, streak: 0, coins: 100, stars: {}, at_: {}, items: { swap: 1, hook: 1, clear: 1 } };
 /* used: taps on this level, undone ones too. wins: every third earns a life. stars: the best rating per level. at_: the difficulty each was won at, so the album shows the same picture. */
 /* base: the difficulty chosen in the menu. now: the one this picture was dealt with. mix: next pictures come in any order. */
