@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Comb Over</title>
-<meta name="build" content="1362d6fae7fd">
+<meta name="build" content="dcedcb208c47">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fff1cf">
 <meta name="description" content="A relaxing bee puzzle. No ads, nothing to buy.">
@@ -79,13 +79,11 @@ dialog p{margin:0 0 16px;text-wrap:pretty}
 #jump{align-items:center}#num{font:inherit;font-weight:700;font-size:18px;color:var(--ink);background:var(--well);border:0;border-radius:16px;min-height:46px;width:92px;padding:0 10px;text-align:center;-webkit-user-select:auto;user-select:auto}#num:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
 #later{font-size:15px;color:var(--sub)}#later:empty{display:none}
 #looks button{display:grid;justify-items:center;gap:5px;padding:9px 6px 7px}#looks i{width:34px;height:18px;border-radius:9px;border:4px solid}
-#album{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
-#album button{height:auto;padding:6px 6px 4px;font-size:14px;line-height:1.3;border-radius:16px}#album canvas{width:100%;display:block;border-radius:10px}#album .i{width:13px;height:13px;display:inline-block;color:#ff7f00;vertical-align:-1px}
 summary{min-height:46px;display:grid;place-items:center;cursor:pointer;margin-top:16px;font-weight:600;text-decoration:underline;text-underline-offset:3px}details p{text-align:left}
 /* The win screen fills the phone: a framed picture, stars, points and what was earned. */
 #win{position:fixed;left:0;top:0;margin:0;width:100vw;height:100vh;width:100dvw;height:100dvh;max-width:none;max-height:none;border-radius:0;box-shadow:none;padding:0;background:var(--win) var(--tex) 50% 0;overflow:hidden;container-type:size}
 #win::backdrop{background:none}
-#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#fx,#fx2{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sheet>*{flex:none}.sheet{position:relative;height:100%;width:min(100%,430px);margin:auto;padding:3cqh 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.8cqh}
 .frame{background:var(--card);border-radius:28px;box-shadow:0 8px 0 var(--lip);padding:14px 14px 10px;width:var(--fit,330px);max-width:80cqw;flex:none;rotate:-2deg}
 #winpic{width:100%;display:block;border-radius:3px}.frame h2{margin:8px 0 2px;font-size:clamp(22px,3.6cqh,30px)}
@@ -103,13 +101,54 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 #win[open] .on{animation:slam .42s cubic-bezier(.3,.6,.3,1) both;animation-delay:calc(.55s + var(--i)*.28s)}@keyframes slam{0%{scale:2.5;opacity:0}40%{scale:.84;opacity:1}65%{scale:1.1}100%{scale:1}}
 #win[open] .chip{animation:chip .36s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(1.7s + var(--i)*.12s)}@keyframes chip{from{scale:0}}
 #next{animation:chip .4s cubic-bezier(.2,1.6,.4,1) both;animation-delay:.9s}}
+/* Trophies: a book of pictures, four to a page. */
+.sets{background:var(--card);border-radius:22px;box-shadow:0 5px 0 var(--lip);padding:9px 12px 10px;width:min(100%,340px);margin:0;min-height:0;text-align:left;display:block;color:var(--ink)}
+.sets:active:not(:disabled){box-shadow:0 5px 0 var(--lip);transform:none}
+.sets .top,.pg .top{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;line-height:1.2}.sets .top span:first-child,.pg .top span:first-child{flex:1}
+.sets .top .cup,.pg .top .cup{width:30px;height:30px}
+.slots{display:flex;justify-content:center;gap:8px;margin-top:7px}
+.slot{flex:0 1 calc(25% - 6px);border-radius:12px;padding:4px;background:var(--slot);position:relative;min-height:0;margin:0;box-shadow:none;display:block;font-size:13px;line-height:1.2;color:var(--ink)}
+.slots.five .slot{flex-basis:calc(20% - 7px)}
+.slot canvas{width:100%;display:block;border-radius:8px}.slot.s1{background:#e0a062}.slot.s2{background:#aeb8c8}.slot.s3{background:#ffc400}
+.slot .q{position:absolute;inset:4px;display:grid;place-items:center;font-size:20px;font-weight:700;color:var(--sub)}
+.pg .slot{padding-bottom:3px;text-align:center;font-weight:700}.pg .slot:active:not(:disabled){box-shadow:none;transform:scale(.95)}
+.sets .hint{font-size:14px;font-weight:600;margin:6px 0 0;text-align:center;color:var(--sub);line-height:1.25}
+.cup{display:block;flex:none}
+#flyer{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:10px;pointer-events:none;z-index:2}
+@media(prefers-reduced-motion:no-preference){.slot.in{animation:land .55s cubic-bezier(.2,1.7,.4,1)}@keyframes land{0%{scale:1.3;rotate:-5deg}40%{scale:.88}70%{scale:1.07}}
+.slot.in::after{content:'';position:absolute;inset:0;border-radius:12px;border:4px solid var(--go);animation:ring .6s ease-out both}@keyframes ring{from{transform:scale(1);opacity:1}to{transform:scale(1.7);opacity:0}}
+.sets.full .slot{animation:hop .5s cubic-bezier(.3,1.4,.5,1) both;animation-delay:calc(var(--i)*.09s)}@keyframes hop{40%{translate:0 -12px}}
+.sets .cup.won{animation:slam .5s cubic-bezier(.3,.6,.3,1) both}
+#prize[open] .bigcup{animation:rises .7s cubic-bezier(.2,1.5,.4,1) both}@keyframes rises{from{translate:0 60vh;scale:.4;rotate:-14deg}}
+#prize[open] .slot,#prize[open] .chip,#prize[open] .manycups>*{animation:chip .4s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(.55s + var(--i)*.1s)}
+#prize[open] .go{animation:chip .4s cubic-bezier(.2,1.6,.4,1) both;animation-delay:.9s}}
+.full-page{position:fixed;left:0;top:0;margin:0;width:100vw;height:100vh;width:100dvw;height:100dvh;max-width:none;max-height:none;border-radius:0;box-shadow:none;padding:0;background:var(--win) var(--tex) 50% 0}
+#prize{overflow:hidden;container-type:size}#prize .sheet{gap:2.2cqh}#prize h2{font-size:clamp(28px,5cqh,38px);margin:0}#prize p{margin:0;font-size:17px;font-weight:600}
+.bigcup{width:min(46cqw,30cqh,200px);aspect-ratio:1;flex:none}.bigcup>svg{width:100%;height:100%;overflow:visible}
+#prize .slots{width:min(100%,330px)}.manycups{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:330px}.manycups .cup{width:44px;height:44px}#prize .go{width:min(100%,310px)}
+#got{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+@container (max-height:620px){#prize .sheet{gap:7px;padding-block:8px}.bigcup{width:20cqh}#prize h2{font-size:26px}.manycups .cup{width:34px;height:34px}#got{gap:6px}#got .chip{font-size:13px;padding:3px 10px 3px 4px}}
+/* The trophies page */
+#troph{overflow:auto;overscroll-behavior:contain}#tp{width:min(100%,460px);margin:auto;padding:16px 16px 40px;text-align:left}
+#tp .head{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:3;padding:8px 0 10px;background:var(--win)}#tp .head h2{flex:1;margin:0;font-size:26px}
+.rd{width:46px;height:46px;min-height:0;padding:0;border-radius:16px;display:grid;place-items:center;margin:0;background:var(--card);box-shadow:0 5px 0 var(--lip)}.rd:active:not(:disabled){transform:translateY(5px)}
+.sum{background:var(--card);border-radius:22px;box-shadow:0 5px 0 var(--lip);padding:13px 15px;margin:6px 0 16px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:14px;line-height:1.25;color:var(--sub);gap:0 8px}.sum b{display:block;font-size:24px;line-height:1.15;color:var(--ink)}
+.pbar{height:14px;border-radius:7px;background:var(--well);overflow:hidden}.pbar i{display:block;height:100%;border-radius:7px;background:var(--c,#12cf5a);min-width:0}.sum .pbar{grid-column:1/-1;margin-top:10px}
+#tp h3{font-size:18px;margin:20px 0 9px;line-height:1.2}
+.medals{display:grid;grid-template-columns:1fr 1fr;gap:12px}.medals div.m{background:var(--card);border-radius:20px;box-shadow:0 5px 0 var(--lip);padding:11px;display:grid;grid-template-columns:44px 1fr;gap:3px 10px;align-items:center;font-size:13.500px;line-height:1.25;color:var(--sub)}.medals .cup{width:44px;height:44px;grid-row:1/3}.medals b{color:var(--ink);font-size:15px;display:block}.medals .pbar{height:10px}
+.bk{width:100%;display:grid;grid-template-columns:52px 1fr auto;gap:4px 12px;align-items:center;text-align:left;background:var(--card);box-shadow:0 5px 0 var(--lip);border-radius:20px;padding:10px 13px 11px 10px;margin:0 0 13px;font-size:17px;font-weight:700;line-height:1.2}.bk .cup{width:52px;height:52px;grid-row:1/3}.bk .pbar{grid-column:2/4}.bk .n{font-size:14px;font-weight:600;color:var(--sub)}
+.pg{background:var(--card);border-radius:22px;box-shadow:0 5px 0 var(--lip);padding:10px 12px 12px;margin:0 0 15px}
+.dot{position:absolute;right:-7px;top:-9px;min-width:26px;height:26px;border-radius:13px;background:var(--red);color:#fff;font-size:15px;line-height:26px;text-align:center;padding:0 6px}
+#trophies{width:100%;margin-top:14px;position:relative;display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;font-weight:700;min-height:56px}#trophies .cup{width:34px;height:34px}
+#view{background:var(--card)}#view canvas{width:100%;display:block;border-radius:6px}#view .st{display:flex;justify-content:center;gap:2px;margin:6px 0 14px;color:#ff9d00}#view .st .i{width:34px;height:34px}#view .st .no{color:var(--slot)}#view h2{margin:10px 0 0}
+@media(max-width:360px){.medals{grid-template-columns:1fr}}
 /* A phone on its side: Safari cannot be told to stay upright, so the page is turned back and the game stays put on the phone. game.js sets data-turn. */
 :root[data-turn]{overflow:hidden}
 :root[data-turn] body{position:fixed;left:0;top:0;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0}
 :root[data-turn=left] body{transform:rotate(-90deg) translateX(-100%)}
 :root[data-turn=right] body{transform:rotate(90deg) translateY(-100%)}
 :root[data-turn] dialog{width:min(92vh,400px);max-height:88vw}
-:root[data-turn] #win{width:100dvh;height:100dvw;max-height:none;left:calc(50dvw - 50dvh);top:calc(50dvh - 50dvw)}
+:root[data-turn] .full-page,:root[data-turn] #win{width:100dvh;height:100dvw;max-height:none;left:calc(50dvw - 50dvh);top:calc(50dvh - 50dvw)}
 :root[data-turn=left] dialog{rotate:-90deg}
 :root[data-turn=right] dialog{rotate:90deg}
 </style></head><body ontouchstart="">
@@ -118,6 +157,7 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <symbol id="i-again" viewBox="0 0 24 24"><path d="M19.4 12.6a7.5 7.5 0 1 1-2-5.8M19.8 3.6v4.6h-4.6"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
 <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 19V5.5M4 9.5l4-4 4 4M16 5v13.5M12.5 14.5l3.5 4 4-4"/></symbol>
 <symbol id="i-hook" viewBox="0 0 24 24"><path d="M12 3v8.5a4.5 4.5 0 1 1-4.5 4.5M17.5 5.5h4M19.5 3.5v4"/></symbol>
@@ -132,26 +172,31 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <header><button id="menu" aria-label="Pause and menu"><svg class="i l"><use href="#i-pause"/></svg></button><div id="lv"><span id="ln"></span><div id="track"><div id="bar"></div><span id="mv"></span></div></div><button id="purse"><span id="lives"><svg class="i"><use href="#i-heart"/></svg><span id="ls"></span></span><span id="wallet"><svg class="i"><use href="#i-coin"/></svg><span id="cs"></span></span></button></header>
 <main><canvas id="c" aria-hidden="true"></canvas><div id="taps"></div><div id="say" role="status"></div></main>
 <footer><button id="undo"><b><svg class="i l"><use href="#i-undo"/></svg></b>Undo</button><button id="hint"><b><svg class="i"><use href="#i-bulb"/></svg></b>Hint</button><button id="k-hook"><b><svg class="i l"><use href="#i-hook"/></svg><span class="count"></span></b>Hook</button><button id="k-clear"><b><svg class="i"><use href="#i-clear"/></svg><span class="count"></span></b>Colour</button><button id="k-swap"><b><svg class="i l"><use href="#i-swap"/></svg><span class="count"></span></b>Swap</button><button id="k-fast"><b><svg class="i"><use href="#i-bolt"/></svg><span class="count"></span></b>Fast</button></footer>
-<dialog id="win"><div class="sheet"><div class="frame"><canvas id="winpic" width="720" height="650"></canvas><h2 id="wt" tabindex="-1" autofocus></h2></div><div id="stars" role="img"></div><div id="pts"><svg class="i"><use href="#i-coin"/></svg><span id="pn"></span></div><p id="wp"></p><div id="wg"></div><button id="next" class="go">Next level<svg class="i l"><use href="#i-next"/></svg></button></div><canvas id="fx" aria-hidden="true"></canvas></dialog>
-<dialog id="lose"><div class="big"><svg class="i"><use href="#i-heart"/></svg></div><h2 tabindex="-1" autofocus>The hooks are blocked</h2><p>The hives on them have nothing left within reach, and no other hive can leave.</p><p id="lp"></p><button id="lundo" class="go">Undo one move</button><div class="row" style="margin-top:16px"><button id="lagain">Restart</button><button id="lalbum">Finished pictures</button></div></dialog>
+<dialog id="win"><div class="sheet"><div class="frame"><canvas id="winpic" width="720" height="650"></canvas><h2 id="wt" tabindex="-1" autofocus></h2></div><div id="stars" role="img"></div><div id="pts"><svg class="i"><use href="#i-coin"/></svg><span id="pn"></span></div><p id="wp"></p><button id="wset" class="sets" hidden></button><div id="wg"></div><button id="next" class="go">Next level<svg class="i l"><use href="#i-next"/></svg></button></div><canvas id="fx" aria-hidden="true"></canvas></dialog>
+<dialog id="prize" class="full-page"><div class="sheet"><div class="bigcup"></div><h2 id="zt" tabindex="-1" autofocus></h2><p id="zp"></p><div id="zs" class="slots"></div><div id="got"></div><button id="zgo" class="go">Collect</button></div><canvas id="fx2" aria-hidden="true"></canvas></dialog>
+<dialog id="troph" class="full-page"><div id="tp"></div></dialog>
+<dialog id="view"><canvas id="vpic" width="720" height="650"></canvas><h2 id="vt" tabindex="-1" autofocus></h2><div class="st"></div><button id="vplay" class="go">Play again</button><div class="row" style="margin-top:14px"><button id="vshut">Close</button></div></dialog>
+<dialog id="lose"><div class="big"><svg class="i"><use href="#i-heart"/></svg></div><h2 tabindex="-1" autofocus>The hooks are blocked</h2><p>The hives on them have nothing left within reach, and no other hive can leave.</p><p id="lp"></p><button id="lundo" class="go">Undo one move</button><div class="row" style="margin-top:16px"><button id="lagain">Restart</button><button id="lalbum">Trophies</button></div></dialog>
 <dialog id="bag"><h2 id="bt" tabindex="-1" autofocus></h2><div id="bal"><svg class="i"><use href="#i-coin"/></svg><span id="bc"></span></div><p id="bp"></p><div id="kit"></div><button id="bshut" class="go">Close</button></dialog>
 <dialog id="opts"><button id="x" aria-label="Close the menu"><svg class="i l"><use href="#i-close"/></svg></button><h1 tabindex="-1" autofocus>Comb Over</h1>
-<div id="tally"></div>
+<div id="tally"></div><button id="trophies"></button>
 <div class="lab">Difficulty</div><div class="row" id="bases"></div>
 <div class="lab">Levels</div><form class="row" id="jump"><label for="num">Go to level</label><input id="num" type="number" inputmode="numeric" min="1" max="9999"><button>Go</button></form>
 <div class="row"><button id="again">Restart level</button></div><div class="row"><button id="mix"></button><button id="skip"></button></div><p id="later" role="status"></p>
 <div class="lab">Look</div><div class="row" id="looks"></div>
 <div class="row"><button id="snd"></button><button id="mk"></button></div>
-<div class="lab" id="al">Finished pictures</div><div id="album"></div>
+
 <details><summary>How to play</summary><p>Tap a hive to hang it on a free hook. Its bees gather cells of its colour that they can reach. A full hive flies off; one that is still waiting blocks its hook. Two hives joined by a vine, with the same blossom on each, leave together, so both must be at the front and they need two free hooks.</p><p>Tap a colour in the picture to count it. Ringed cells are within reach now.</p>
-<p>Every level can be won, some only with a power-up. Stars are for not wasting moves: undone taps and power-ups count, and a hint costs a star. Three stars earn a fast flight.</p><p>Levels go round from easy to hard. Easy ones have up to 5 colours, moderate ones 7 or 8, hard ones up to 11, and the cells get a little smaller as you go. A level with a purple mark by its number can only be won with a power-up.</p><p>Every first win pays coins: 20, 30 or 50 by difficulty, 30 more if it took a power-up, and 5 a star. A replay pays 5. Spend them in the store: tap your coins, or a power-up you have run out of. A power-up is only used up if you win; undo or restart and it comes back.</p><p>Getting stuck costs a life and ends your streak. Every third win earns a life, and one comes back every 20 minutes. Three wins in a row earn an extra hook or a swap; ten earn a Clear colour and 100 coins.</p><p>Extra hook adds a hook. Clear colour takes one colour out of the picture and the stacks. Swap row trades every front hive with the one behind it.</p></details>
+<p>Every level can be won, some only with a power-up. Stars are for not wasting moves: undone taps and power-ups count, and a hint costs a star. Three stars earn a fast flight.</p><p>Levels go round from easy to hard. Easy ones have up to 5 colours, moderate ones 7 or 8, hard ones up to 11. A level with a purple mark by its number can only be won with a power-up.</p><p>Every first win pays coins: 20, 30 or 50 by difficulty, 30 more if it took a power-up, and 5 a star. A replay pays 5. Spend them in the store: tap your coins, or a power-up you have run out of. A power-up is only used up if you win; undo or restart and it comes back.</p><p>Getting stuck costs a life and ends your streak. Every third win earns a life, and one comes back every 20 minutes. Three wins in a row earn an extra hook or a swap; ten earn a Clear colour and 100 coins.</p><p>Extra hook adds a hook. Clear colour takes one colour out of the picture and the stacks. Swap row trades every front hive with the one behind it.</p><p>Every picture you finish goes into a book under Trophies, four to a page. A full page earns a cup and 25 coins. Three stars on the whole page turn the cup gold. A whole book earns 200 coins and three power-ups. Medals grow with what you collect.</p></details>
 <div class="row"><button id="shut" class="go">Keep playing</button></div></dialog>
 <script src="pictures.js?v=d3ba594f"></script>
 <script src="invent.js?v=ee432ea7"></script>
-<script src="drawn.js?v=bd97031b"></script>
-<script src="deals.js?v=c67fa3a0"></script>
-<script src="moved.js?v=21f29d0c"></script>
+<script src="drawn.js?v=4e657d95"></script>
+<script src="deals.js?v=a8a18e98"></script>
+<script src="moved.js?v=bf49d2eb"></script>
+<script src="books.js?v=3b883d02"></script>
 <script src="rules.js?v=3efba0b9"></script>
+<script src="trophies.js?v=85ad3b30"></script>
 <script src="art.js?v=61705d6e"></script>
-<script src="game.js?v=e5f8c752"></script>
+<script src="game.js?v=a1c8e9aa"></script>
 </body></html>

@@ -7,7 +7,7 @@ const LOOKS = { honey: 'Cream', orchard: 'Peach', dusk: 'Sky' }, INK = '#3a2016'
 /* PACE: picture widths a bee flies per second. */
 const MAX = 5, REST = 20 * 60e3, PACE = .38, FAST = 3.5, RUSH = 6, LAST = Math.max(200, DRAWN.length), KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
-const DEAL = 12; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
+const DEAL = 13; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
 const sv = { deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, mk: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false, base: 1, now: 1, mix: false, used: 0, wins: 0, streak: 0, coins: 100, stars: {}, at_: {}, items: { swap: 1, hook: 1, clear: 1 } };
 /* used: taps on this level, undone ones too. wins: every third earns a life. stars: the best rating per level. at_: the difficulty each was won at, so the album shows the same picture. */
 /* base: the difficulty chosen in the menu. now: the one this picture was dealt with. mix: next pictures come in any order. */
@@ -301,8 +301,8 @@ function cheer(t) {
   }
 }
 /* Blossom falls over the win panel, on a canvas of its own. */
-function shower(t) {
-  const c = $('fx'), W = c.clientWidth, H = c.clientHeight, z = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(W * z)) { c.width = W * z; c.height = H * z; }
+function shower(t, on = 'fx') {
+  const c = $(on), W = c.clientWidth, H = c.clientHeight, z = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(W * z)) { c.width = W * z; c.height = H * z; }
   const x = c.getContext('2d'); x.setTransform(z, 0, 0, z, 0, 0); x.clearRect(0, 0, W, H);
   for (const p of petals) { const d = (t - p.wait) / 2600; if (d <= 0 || d >= 1) continue; const px = p.x * W + Math.sin(d * 7 + p.sway) * 20, py = d * (H + 40) - 20, a = d * 5 + p.sway; for (let i = 0; i < 5; i++) ART.oval(x, px + p.r * .8 * Math.cos(a + i * 1.257), py + p.r * .8 * Math.sin(a + i * 1.257), p.r * .62, p.r * .62, p.c); ART.oval(x, px, py, p.r * .5, p.r * .5, '#ffab17'); }
 }
@@ -401,7 +401,8 @@ function draw(now) {
     for (const [c, n, d] of [[ART.face(o.k), 10, 56], [V.card, 7, 38]]) { const q = ramp(t, 240, 800); if (q > 0 && q < 1) for (let i = 0; i < n; i++) { const a = i * 6.283 / n + d, e = d * s * (1 - (1 - q) ** 3) * (.8 + i % 3 * .1); g.globalAlpha = 1 - q * q; ART.hex(g, p.x + Math.cos(a) * e, p.y + Math.sin(a) * e + q * q * 14, 4.500 * s * (1 - q * .5), c); } g.globalAlpha = 1; }
     ART.wings(g, x, y, hs, back(ramp(t, 90, 280)), Math.sin(now / 17)); ART.hive(g, x, y, hs, o.k, '✓', { marks: sv.mk, squash: up ? -.08 : .14 * Math.sin(ramp(t, 120, 260) * Math.PI) });
   }
-  if (over && !calm) { const t = Math.max(0, now - over.at); if (over.kind === 'lose') sulk(t, over.heart); else if ($('win').open) shower(now - over.shown); }
+  if (over && !calm) { const t = Math.max(0, now - over.at); if (over.kind === 'lose') sulk(t, over.heart); else if ($('win').open && !$('prize').open) shower(now - over.shown); }
+  if ($('prize').open && !calm) shower(now - shown4, 'fx2');
 }
 
 /* Tap the picture to count a colour: how many cells are left, and how many a bee could reach now (ringed). */
@@ -445,25 +446,99 @@ function won() {
   check();
   if (S.left) return;
   /* Three stars for no wasted taps, two for up to four. A hint caps it at two. */
-  const again = replayed(), par = parOf(L), stars = Math.min(sv.help ? 2 : 3, sv.used <= par ? 3 : sv.used <= par + 4 ? 2 : 1), got = [], took = sv.used;
-  if (!again) { sv.done.push(L.n); sv.streak++; } sv.wins++;
+  const owed = new Set(TROPHY.due(sv)), before = sv.stars[L.n] || 0, again = replayed(), par = parOf(L), stars = Math.min(sv.help ? 2 : 3, sv.used <= par ? 3 : sv.used <= par + 4 ? 2 : 1), got = [], took = sv.used;
+  if (!again) { sv.done.push(L.n); sv.streak++; sv.best = Math.max(sv.best || 0, sv.streak); } sv.wins++;
   const gain = again ? AGAIN : PAY[L.band] + (L.tool ? TOOL : 0) + 5 * stars, bonus = !again && sv.streak % 10 === 0 ? 100 : 0;
   sv.at_[L.n] = sv.now; sv.stars[L.n] = Math.max(stars, sv.stars[L.n] || 0); pay(gain + bonus);
   if (!again && stars === 3) { sv.fast++; got.push(['fast', 'Fast flight']); }
   if (bonus) { sv.items.clear++; got.push(['clear', 'Clear colour'], ['bonus', '100 coin bonus']); }
   else if (!again && sv.streak % 3 === 0) { const k = sv.streak % 2 ? 'swap' : 'hook'; sv.items[k]++; got.push([k, KIT[k].name]); }
   if (sv.wins % 3 === 0 && sv.lives < MAX) { sv.lives++; got.push(['life', 'Extra life']); }
+  /* Trophies this win earned are paid now and shown after the picture lands. Older ones wait on the trophies page. */
+  const zs = award(TROPHY.due(sv).filter(k => !owed.has(k)));
   sv.n = nextUp(); sv.moves = []; sv.used = 0; sv.fastOn = sv.help = false; save(); $('ls').textContent = sv.lives;
   mini($('winpic'), L.k, 34); $('wt').textContent = L.name; $('stars').innerHTML = [0, 1, 2].map(i => starSvg(i, i < stars)).join(''); $('stars').setAttribute('aria-label', stars + ' of 3 stars');
   if (!calm) for (let i = 0; i < stars; i++) setTimeout(() => tone([659, 784, 1046][i], .08), 700 + i * 280);
   $('wp').textContent = `${took} moves, ${took <= par ? 'the fewest possible' : 'fewest possible ' + par}`;
   if (!again) got.push(['streak', 'Win streak', sv.streak]);
-  $('wg').innerHTML = got.map(([k, t, n], i) => `<span class="chip" style="--i:${i}"><span class="disc" style="background:${CHIP[k][0]}">${n ?? pic(CHIP[k][1])}</span>${t}</span>`).join('');
-  total(gain + bonus); $('win').showModal(); fit();
+  $('wg').innerHTML = chips(got);
+  total(gain + bonus); $('win').showModal(); pageOf(L.n, !again ? 'new' : stars > before ? 'more' : '', zs); fit();
 }
+/* Trophies. trophies.js decides what is earned; this draws it, pays it and makes a moment of it. */
+const CUPS = { silver: ['#c9d2df', '#8593a8', '#eef2f7'], gold: ['#ffd400', '#c98200', '#fff3b0'], none: ['var(--slot)', 'var(--slot)', 'var(--slot)'] };
+/* A cup with a six-sided plate. mark: what the plate says. ring: the plate's colour. */
+function cup(kind, mark = '', ring = '#ff7f00', won) {
+  const [f, d, l] = CUPS[kind], off = kind === 'none', body = 'M15 9h34v15c0 11-7 18-17 18s-17-7-17-18z', side = 'M15 14H8c0 10 3 16 10 17M49 14h7c0 10-3 16-10 17';
+  const one = (c, y) => `<g transform="translate(0 ${y})" fill="${c}"><path d="${side}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="${body}"/><path d="M28 40h8v9h-8z"/><rect x="19" y="47" width="26" height="9" rx="4"/></g>`;
+  return `<svg class="cup${won ? ' won' : ''}" viewBox="0 0 64 64" aria-hidden="true">${one(d, 4)}${one(f, 0)}<rect x="18" y="12" width="28" height="4" rx="2" fill="${l}"/><path d="M32 14l9 5.200v10.400l-9 5.200-9-5.200V19.200z" fill="${off ? 'var(--card)' : ring}"/><text x="32" y="29" text-anchor="middle" font-size="13" font-weight="700" fill="${off ? 'var(--sub)' : '#fff'}">${mark}</text></svg>`;
+}
+/* A medal: a comb cell on a ribbon. */
+function medal(c, n, on = true) { const f = on ? '#ffd400' : 'var(--slot)', d = on ? '#c98200' : 'var(--slot)', r = on ? c : 'var(--slot)', h = y => `M32 ${19 + y}l18 10.400v20.800L32 ${60.6 + y} 14 ${50.2 + y}V${29.4 + y}z`; return `<svg class="cup" viewBox="8 1 48 66" aria-hidden="true"><path d="M20 3h24v24l-12 8-12-8z" fill="${r}"/><path d="${h(4)}" fill="${d}"/><path d="${h(0)}" fill="${f}"/><path d="M32 25.500l12.500 7.200v14.400L32 54.300l-12.500-7.200V32.700z" fill="${on ? '#fff3b0' : 'var(--card)'}"/><text x="32" y="${n > 99 ? 45 : 46}" text-anchor="middle" font-size="${n > 99 ? 14 : 18}" font-weight="700" fill="${on ? '#5c3300' : 'var(--sub)'}">${n}</text></svg>`; }
+const emblem = z => z.t === 'm' ? medal(z.m.c, z.m.at[z.i]) : cup(z.t === 'p' ? 'silver' : 'gold', z.t === 'b' ? '★' : z.i + 1, z.b.c, true);
+/* A picture not found yet shows only its ink, like a page waiting to be coloured. */
+function ghost(c, n) { const k = paint(n), x = c.getContext('2d'), u = c.width / wide(); ART.box(x, 0, 0, c.width, u * tall(), c.width * .0735, V.board); CELLS.forEach((v, i) => { if (k[i] === BLACK || k[i] === KEYS.indexOf('navy')) ART.hex(x, c.width / 2 + (v.x - MX) * u, u * (tall() / 2 + (v.y - MY) * .866), u * .6, V.slot); }); }
+function slotFor(n, i, tag = 'span') { const e = document.createElement(tag), c = document.createElement('canvas'), got = sv.done.includes(n); c.width = 200; c.height = 181; e.className = 'slot' + (got ? ' s' + (sv.stars[n] || 1) : ''); e.style.setProperty('--i', i); e.append(c); if (got) mini(c, paint(n)); else { ghost(c, n); e.insertAdjacentHTML('beforeend', `<span class="q">${n}</span>`); } return e; }
+const back4 = () => grid(sizeOf(L.n, L.base));
+let queue = [], goOn = false, opened = '', shown4 = 0;
+/* Pays every key at once, so closing the game in the middle of the fun loses nothing. */
+function award(keys) { sv.won ??= {}; const out = keys.map(k => TROPHY.prize(k)); for (const z of out) { sv.won[z.key] = 1; pay(z.coins); for (const k of z.items) give(k); } return out; }
+const gifts = zs => { const n = {}; let c = 0; for (const z of zs) { c += z.coins; for (const k of z.items) n[k] = (n[k] || 0) + 1; } return [['bonus', c + ' coins'], ...Object.entries(n).map(([k, v]) => [k, KIT[k].name + (v > 1 ? ' ×' + v : '')])]; };
+const chips = got => got.map(([k, t, n], i) => `<span class="chip" style="--i:${i}"><span class="disc" style="background:${CHIP[k][0]}">${n ?? pic(CHIP[k][1])}</span>${t}</span>`).join('');
+/* The panel for one prize, or for several earned before there were trophies. */
+function show(zs) {
+  const z = zs[0], many = zs.length > 1; document.querySelector('#prize .bigcup').innerHTML = emblem(many ? zs.find(v => v.t !== 'm') || z : z);
+  $('zt').textContent = many ? zs.length + ' trophies' : z.title; $('zp').textContent = many ? 'You had already earned these.' : z.sub; $('zs').innerHTML = ''; $('zs').className = many ? 'manycups' : 'slots' + (z.b?.pages[z.i]?.length > 4 ? ' five' : '');
+  if (many) zs.slice(0, 18).forEach((v, i) => { $('zs').insertAdjacentHTML('beforeend', emblem(v)); $('zs').lastElementChild.style.setProperty('--i', i); }); else if (z.b && z.t !== 'b') { z.b.pages[z.i].forEach((n, i) => $('zs').append(slotFor(n, i))); back4(); }
+  $('got').innerHTML = chips(gifts(zs)); $('prize').showModal(); shown4 = performance.now(); refresh();
+  petals = Array.from({ length: 34 }, () => ({ x: Math.random(), wait: Math.random() * 2200, r: 6 + Math.random() * 7, sway: Math.random() * 7, c: ['#ff33a6', '#ffffff', '#a23bff', '#f5141d'][Math.random() * 4 | 0] }));
+  [523, 659, 784, 1046, 1318].forEach((n, i) => setTimeout(() => tone(n, .08), 120 + i * 110));
+}
+function collect() { $('prize').close(); [784, 1046].forEach((f, i) => setTimeout(() => tone(f, .06), i * 80)); if (queue.length) return show([queue.shift()]); if (goOn) { goOn = false; $('next').click(); } else if ($('troph').open) shelf(opened); }
+/* The win screen: the page this picture belongs to. The picture flies off its frame into its place, then the count goes up. better: it was new, or got more stars. */
+function pageOf(n, better, zs) {
+  const w = TROPHY.PLACE[n], e = $('wset'); queue = zs; goOn = false; e.hidden = !w; if (!w) return; const p = TROPHY.page(sv, w.b, w.i), miss = p.of.length - p.got.length, moving = better && !calm;
+  const head = c => `<span>${w.b.name}</span><span>${c} of ${p.of.length}</span>` + cup(p.full && !moving ? p.gold ? 'gold' : 'silver' : 'none', w.i + 1, w.b.c), hint = () => p.gold ? 'Gold cup. Three stars on every one' : p.full ? 'Page complete! 3 stars on each for gold' : miss === 1 ? 'One more picture for a cup' : miss + ' more pictures for a cup';
+  const isNew = better === 'new'; e.className = 'sets'; e.innerHTML = `<span class="top">${head(p.got.length - (moving && isNew ? 1 : 0))}</span><span class="slots${p.of.length > 4 ? ' five' : ''}"></span><span class="hint" style="display:block">${moving ? '&nbsp;' : hint()}</span>`; e.setAttribute('aria-label', `${w.b.name}, page ${w.i + 1}: ${p.got.length} of ${p.of.length} pictures. Open trophies`);
+  p.of.forEach((m, i) => e.children[1].append(slotFor(m, i))); back4(); const at = e.children[1].children[p.of.indexOf(n)], pop = () => { if (queue.length && $('win').open && !$('prize').open && !$('troph').open) show([queue.shift()]); };
+  if (!moving) { if (zs.length) setTimeout(pop, calm ? 900 : 2400); return; }
+  const mine = over, was = at.querySelector('canvas'); at.classList.remove('s1', 's2', 's3'); if (isNew) was.style.visibility = 'hidden';
+  const land = () => { if (over !== mine) return; document.getElementById('flyer')?.remove(); was.style.visibility = ''; at.classList.add('s' + (sv.stars[n] || 1), 'in'); tone(880, .07); setTimeout(() => tone(1318, .08), 80); e.children[0].innerHTML = `<span>${w.b.name}</span><span>${p.got.length} of ${p.of.length}</span>` + cup(p.full ? p.gold ? 'gold' : 'silver' : 'none', w.i + 1, w.b.c, p.full); bump(e.children[0].children[1]); e.children[2].textContent = hint(); if (p.full) setTimeout(() => { if (over === mine) e.classList.add('full'); }, 450); setTimeout(() => { if (over === mine) pop(); }, p.full ? 1700 : 1100); };
+  setTimeout(() => {
+    if (over !== mine || !$('win').open) return; if (root.dataset.turn) return land();
+    const c = document.createElement('canvas'), a = $('winpic').getBoundingClientRect(), z = was.getBoundingClientRect(); c.id = 'flyer'; c.width = 360; c.height = 326; mini(c, paint(n)); back4(); c.style.width = a.width + 'px'; $('win').append(c);
+    const q = z.width / a.width, up = Math.min(a.top, z.top) - 30, fly = c.animate([{ transform: `translate(${a.left}px,${a.top}px) scale(1)`, easing: 'ease-out' }, { transform: `translate(${a.left + a.width * .1}px,${up}px) scale(.8) rotate(4deg)`, offset: .35, easing: 'ease-in' }, { transform: `translate(${z.left}px,${z.top}px) scale(${q})` }], { duration: 720, fill: 'forwards' }); tone(520, .08); fly.onfinish = land; fly.oncancel = land;
+  }, 1900);
+}
+/* The trophies page: every book, or one of them opened. */
+const jobs = []; function later4(f) { jobs.push(f); if (jobs.length === 1) requestAnimationFrame(function go() { const t = performance.now(); while (jobs.length && performance.now() - t < 9) { jobs[0](); jobs.shift(); } back4(); if (jobs.length) requestAnimationFrame(go); }); }
+const bar4 = (v, all, c) => `<div class="pbar"><i style="width:${v ? Math.max(5, 100 * v / all) : 0}%;--c:${c}"></i></div>`;
+function shelf(id = '') {
+  opened = id; const t = $('tp'), b = BOOKS.find(v => v.id === id); jobs.length = 0; t.innerHTML = `<div class="head"><button class="rd" id="tback" aria-label="${b ? 'All books' : 'Close trophies'}"><svg class="i l" aria-hidden="true"><use href="#i-${b ? 'prev' : 'close'}"/></svg></button><h2 tabindex="-1" autofocus>${b ? b.name : 'Trophies'}</h2></div>`;
+  $('tback').onclick = () => b ? shelf() : $('troph').close();
+  if (!b) {
+    const all = BOOKS.map(v => TROPHY.book(sv, v)), sum = k => all.reduce((a, v) => a + v[k], 0), found = TROPHY.found(sv).length, due = TROPHY.due(sv);
+    t.insertAdjacentHTML('beforeend', `<div class="sum"><span><b>${found}</b>of ${TROPHY.ALL} pictures</span><span><b>${sum('cups')}</b>of ${BOOKS.reduce((a, v) => a + v.pages.length, 0)} cups</span><span><b>${sum('gold')}</b>gold</span>${bar4(found, TROPHY.ALL, '#12cf5a')}</div>`);
+    if (due.length) { const g = document.createElement('button'); g.className = 'go'; g.textContent = due.length > 1 ? `Collect ${due.length} trophies` : 'Collect your trophy'; g.onclick = () => { const zs = award(due); save(); show(zs); }; t.append(g); }
+    t.insertAdjacentHTML('beforeend', '<h3>Medals</h3><div class="medals">' + TROPHY.MEDALS.map(m => { const s = TROPHY.step(m, sv); return `<div class="m">${medal(m.c, s.s ? m.at[s.s - 1] : m.at[0], s.s > 0)}<span><b>${m.name}</b>${s.next ? `${s.v} of ${s.next} ${m.what}` : `${s.v} ${m.what}. Done`}</span>${bar4(s.v - s.from, (s.next ?? s.v + 1) - s.from, m.c)}</div>`; }).join('') + '</div><h3>Books</h3>');
+    BOOKS.forEach((v, i) => { const s = all[i], e = document.createElement('button'); e.className = 'bk'; e.innerHTML = cup(s.full ? 'gold' : s.cups ? 'silver' : 'none', s.full ? '★' : s.cups || '', v.c) + `<span>${v.name}</span><span class="n">${s.got} of ${s.all}</span>${bar4(s.got, s.all, v.c)}`; e.setAttribute('aria-label', `${v.name}: ${s.got} of ${s.all} pictures, ${s.cups} cups`); e.onclick = () => shelf(v.id); t.append(e); });
+  } else {
+    const s = TROPHY.book(sv, b); t.insertAdjacentHTML('beforeend', `<div class="sum"><span><b>${s.got}</b>of ${s.all} pictures</span><span><b>${s.cups}</b>of ${b.pages.length} cups</span><span><b>${s.gold}</b>gold</span>${bar4(s.got, s.all, b.c)}</div>`);
+    if (s.next) { const g = document.createElement('button'); g.className = 'go'; g.style.marginBottom = '18px'; g.textContent = sv.book === b.id ? 'Keep filling this book' : 'Fill this book next'; g.onclick = () => { if (!alive(s.next)) return; sv.book = b.id; start(s.next); }; t.append(g); }
+    b.pages.forEach((of, i) => { const p = TROPHY.page(sv, b, i), e = document.createElement('div'); e.className = 'pg'; e.innerHTML = `<div class="top"><span>Page ${i + 1}</span><span>${p.got.length} of ${of.length}</span>${cup(p.full ? p.gold ? 'gold' : 'silver' : 'none', i + 1, b.c)}</div><div class="slots${of.length > 4 ? ' five' : ''}"></div>`; t.append(e);
+      of.forEach((n, j) => { const got = sv.done.includes(n), q = document.createElement('button'); q.className = 'slot'; q.style.aspectRatio = '1/1'; q.setAttribute('aria-label', got ? `${L4(n)}, ${sv.stars[n] || 1} stars` : `Level ${n}, not found yet. Play it`); q.onclick = () => got ? view(n) : alive(n) && start(n); e.lastElementChild.append(q); later4(() => { const r = slotFor(n, j, 'button'); q.className = r.className; q.style.aspectRatio = ''; q.replaceChildren(...r.childNodes); }); }); });
+  }
+  if (!$('troph').open) $('troph').showModal(); $('troph').scrollTop = 0;
+}
+const L4 = n => artOf(n)?.name || 'Level ' + n;
+/* A level not finished before needs a life. */
+function alive(n) { rest(); if (sv.lives || sv.done.includes(n)) return true; const h = document.querySelector('#tp .head h2'); h.textContent = `Next life in ${wait()}`; return false; }
+/* One picture, large. */
+function view(n) { mini($('vpic'), paint(n), 34); back4(); $('vt').textContent = L4(n); const s = sv.stars[n] || 1; document.querySelector('#view .st').innerHTML = [1, 2, 3].map(i => pic('star').replace('class="i ', `class="i ${i > s ? 'no ' : ''}`)).join(''); $('vplay').textContent = s < 3 ? 'Play for three stars' : 'Play again'; $('vplay').onclick = () => start(n); $('view').showModal(); }
 function nextUp() {
   if (sv.mix) { const left = Array.from({ length: LAST }, (_, i) => i + 1).filter(n => n !== L.n && !sv.done.includes(n)); if (left.length) return left[Math.random() * left.length | 0]; }
-  let n = L.n + 1; while (sv.done.includes(n)) n++; return n;
+  /* Filling one book: its next picture, until there are none. */
+  if (sv.book) { const b = BOOKS.find(v => v.id === sv.book), n = b && b.pages.flat().find(v => v !== L.n && !sv.done.includes(v)); if (n) return n; sv.book = ''; }
+  let n = L.n + 1; while (sv.done.includes(n)) n++; if (n > LAST) { const m = Array.from({ length: LAST }, (_, i) => i + 1).find(v => v !== L.n && !sv.done.includes(v)); if (m) return m; } return n;
 }
 const SWATCH = { honey: ['#fff1cf', '#efc878'], orchard: ['#ffdcc0', '#f5a66f'], dusk: ['#dcefff', '#8cc0ea'] };
 function menu() {
@@ -473,11 +548,9 @@ function menu() {
   $('bases').innerHTML = ''; BASES.forEach((v, i) => { const b = document.createElement('button'); b.textContent = v.name; b.setAttribute('aria-pressed', sv.base === i); b.onclick = () => { sv.base = i; if (sv.moves.length || over) save(); else start(L.n); menu(); }; $('bases').append(b); });
   $('later').textContent = sv.base === sv.now ? '' : `This level stays ${BASES[sv.now].name}. Restart it, or go on to the next, to change.`;
   $('tally').innerHTML = [[sv.coins.toLocaleString('en-US'), 'coins'], [sv.streak, 'win streak'], sv.lives < MAX ? [3 - sv.wins % 3, sv.wins % 3 === 2 ? 'win to a life' : 'wins to a life'] : [sv.done.length, 'finished']].map(([a, b]) => `<span><b>${a}</b>${b}</span>`).join('');
-  $('mix').textContent = 'Next: ' + (sv.mix ? 'random' : 'in order'); $('num').value = L.n;
+  $('mix').textContent = 'Next: ' + (sv.book ? BOOKS.find(v => v.id === sv.book).name : sv.mix ? 'random' : 'in order'); $('num').value = L.n;
   $('skip').textContent = sv.mix ? 'Skip to another' : 'Skip this level'; $('skip').disabled = !sv.lives;
-  $('album').innerHTML = ''; $('al').hidden = !sv.done.length;
-  for (const n of sv.done.slice(-24)) { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = 200; c.height = 181; mini(c, paint(n, sv.at_[n] ?? sv.base)); b.append(c); b.insertAdjacentHTML('beforeend', n + ' ' + pic('star').repeat(sv.stars[n] || 0)); b.setAttribute('aria-label', `Level ${n}, ${sv.stars[n] || 0} stars. Play it again`); b.onclick = () => start(n); $('album').append(b); }
-  grid(sizeOf(L.n, L.base)); /* the small pictures may be other sizes */
+  { const n = TROPHY.due(sv).length; $('trophies').innerHTML = cup('gold', '', '#ff7f00') + 'Trophies' + (n ? `<span class="dot">${n}</span>` : ''); $('trophies').setAttribute('aria-label', n ? `Trophies, ${n} to collect` : 'Trophies'); }
   if (!$('opts').open) $('opts').showModal();
 }
 function look() {
@@ -486,18 +559,19 @@ function look() {
 }
 
 $('undo').onclick = undo; $('again').onclick = $('lagain').onclick = () => start(L.n);
-$('lundo').onclick = () => { $('lose').close(); undo(); }; $('lalbum').onclick = () => { $('lose').close(); menu(); };
+$('lundo').onclick = () => { $('lose').close(); undo(); }; $('lalbum').onclick = () => shelf();
 $('lose').addEventListener('cancel', e => { e.preventDefault(); if (!$('lundo').disabled) $('lundo').click(); });
 $('opts').addEventListener('close', () => { if (over?.done && S.left && !$('lose').open) { lost(); $('lose').showModal(); } });
 $('win').addEventListener('cancel', e => { e.preventDefault(); $('next').click(); });
-$('next').onclick = () => start(sv.n === L.n ? nextUp() : sv.n);
+$('next').onclick = () => { if (queue.length) { goOn = true; return show([queue.shift()]); } start(sv.n === L.n ? nextUp() : sv.n); };
+$('zgo').onclick = collect; $('prize').addEventListener('cancel', e => { e.preventDefault(); collect(); }); $('trophies').onclick = () => shelf(); $('wset').onclick = () => shelf(TROPHY.PLACE[L.n]?.b.id); $('vshut').onclick = () => $('view').close();
 $('skip').onclick = () => { rest(); if (sv.lives) start(nextUp()); };
 $('jump').onsubmit = e => {
   e.preventDefault(); rest(); const n = Math.min(9999, Math.max(1, Math.round(+$('num').value) || 1));
   if (!sv.lives && !sv.done.includes(n)) return $('later').textContent = `No lives left. The next one arrives in ${wait()}, or play a finished picture to earn one.`;
   start(n);
 };
-$('mix').onclick = () => { sv.mix = !sv.mix; save(); menu(); };
+$('mix').onclick = () => { if (sv.book) sv.book = ''; else sv.mix = !sv.mix; save(); menu(); };
 $('menu').onclick = menu; $('shut').onclick = $('x').onclick = () => $('opts').close();
 $('snd').onclick = () => { sv.snd = !sv.snd; save(); menu(); }; $('mk').onclick = () => { sv.mk = !sv.mk; dirty = true; save(); menu(); };
 for (const k in KIT) $('k-' + k).onclick = () => useItem(k); $('purse').onclick = () => { if (!over) shop(false); }; $('bshut').onclick = () => $('bag').close();
@@ -540,7 +614,14 @@ function boot(hot) {
     }
     sv.mixed = true;
   }
-  if (o) Object.assign(sv, o, { deal: DEAL }, sv.mixed && { mixed: true }); look(); start(sv.n, true); requestAnimationFrame(t => { last = t; frame(t); });
+  /* Then the mandalas and fractals came in, and the pictures they replaced moved to the end. */
+  if (typeof SWAPS !== 'undefined') {
+    if (o && !o.swapped) { const to = n => SWAPS[n] || n, move = v => Object.fromEntries(Object.entries(v || {}).map(([n, x]) => [to(+n), x])); o.done = (o.done || []).map(to); o.stars = move(o.stars); o.at_ = move(o.at_); }
+    sv.swapped = true;
+  }
+  if (o) Object.assign(sv, o, { deal: DEAL }, sv.mixed && { mixed: true }, sv.swapped && { swapped: true }); look(); start(sv.n, true); requestAnimationFrame(t => { last = t; frame(t); });
 }
 boot();
+/* Trophies are new: someone with pictures already finished is told once. */
+if (!sv.won) { sv.won = {}; save(); const n = TROPHY.due(sv).length; if (n) setTimeout(() => say(`New: ${n} ${n > 1 ? 'trophies are' : 'trophy is'} waiting in the menu`), 3600); }
 }
