@@ -5,9 +5,9 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const NAMES = { gold: 'Yellow', red: 'Red', blue: 'Blue', green: 'Green', violet: 'Violet', white: 'White', navy: 'Navy', cyan: 'Bright blue', magenta: 'Hot pink', orange: 'Orange', black: 'Black', grey: 'Grey', crimson: 'Dark red', peach: 'Peach', lemon: 'Lemon', lime: 'Lime', forest: 'Dark green', mint: 'Mint', sky: 'Sky blue', lilac: 'Lilac', pink: 'Pink', silver: 'Silver' };
 const LOOKS = { honey: 'Cream', orchard: 'Peach', dusk: 'Sky' }, INK = '#3a2016', LEAF = '#12cf5a', LEAF2 = '#009a3a', STRAP = ['#ffffff', '#c6ff1a', '#00f0d0', 'tie', '#ffb7de'];
 /* PACE: picture widths a bee flies per second. */
-const MAX = 5, REST = 20 * 60e3, PACE = .38, FAST = 3.5, RUSH = 6, LAST = 200, KEY = 'comb-over-4', OLD = 'comb-over-3';
+const MAX = 5, REST = 20 * 60e3, PACE = .38, FAST = 3.5, RUSH = 6, LAST = Math.max(200, DRAWN.length), KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
-const DEAL = 10; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
+const DEAL = 11; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
 const sv = { deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, mk: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false, base: 1, now: 1, mix: false, used: 0, wins: 0, streak: 0, coins: 100, stars: {}, at_: {}, items: { swap: 1, hook: 1, clear: 1 } };
 /* used: taps on this level, undone ones too. wins: every third earns a life. stars: the best rating per level. at_: the difficulty each was won at, so the album shows the same picture. */
 /* base: the difficulty chosen in the menu. now: the one this picture was dealt with. mix: next pictures come in any order. */
@@ -531,7 +531,16 @@ function boot(hot) {
   if (o && 'pts' in o) { o.coins = 100 + Math.round(o.pts / 20); delete o.pts; delete o.best; } if (o) delete o.cells;
   if (o && o.deal !== DEAL) for (const m of o.moves || []) if (kindOf(m) && o.items) o.items[m >= 20 ? 'swap' : kindOf(m)]++;
   if (o && o.deal !== DEAL) Object.assign(o, { used: 0, moves: [], stuck: false, help: false });
-  if (o) Object.assign(sv, o, { deal: DEAL }); look(); start(sv.n, true); requestAnimationFrame(t => { last = t; frame(t); });
+  /* The grown-up pictures were mixed in among the others: finished levels keep their picture, stars and place in the album, and play goes on at the first level not yet done. */
+  if (typeof MOVED !== 'undefined') {
+    if (o && !o.mixed) {
+      const to = n => MOVED[n - 1], move = v => Object.fromEntries(Object.entries(v || {}).filter(([n]) => to(n)).map(([n, x]) => [to(n), x]));
+      o.done = (o.done || []).filter(to).map(to); o.stars = move(o.stars); o.at_ = move(o.at_); Object.assign(o, { used: 0, moves: [], stuck: false, help: false });
+      o.n = 1; while (o.done.includes(o.n)) o.n++;
+    }
+    sv.mixed = true;
+  }
+  if (o) Object.assign(sv, o, { deal: DEAL }, sv.mixed && { mixed: true }); look(); start(sv.n, true); requestAnimationFrame(t => { last = t; frame(t); });
 }
 boot();
 }

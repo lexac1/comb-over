@@ -1,6 +1,6 @@
 /* Comb Over: the rules, the level maker and the bee trails. No drawing here, so it can be tested alone. */
 /* How a level is set up. Levels go round in fives, from easy to hard. band: 0 easy (5 colours at most), 1 moderate (7 or 8), 2 hard (9 to 11). */
-const artOf = n => typeof DRAWN !== 'undefined' && DRAWN[(n - 1) % 200] || null; /* a picture drawn by hand: { name, band, k: a letter per place, . where the board shows } */
+const artOf = n => typeof DRAWN !== 'undefined' && DRAWN[(n - 1) % Math.max(200, DRAWN.length)] || null; /* a picture drawn by hand: { name, band, k: a letter per place, . where the board shows } */
 const bandOf = (n, base) => artOf(n) ? artOf(n).band : n === 1 ? 0 : [[0, 0, 1, 0, 1], [0, 1, 1, 2, 2], [1, 2, 2, 2, 2]][base][(n - 1) % 5];
 /* The last of each five can only be won with a power-up (each ten on Steady). */
 const toolAt = (n, base) => n % (base ? 5 : 10) === 0;
