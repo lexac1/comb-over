@@ -196,7 +196,17 @@ function act(s, m, log) {
   for (const b of took) if (s.open[b]) for (const v of CELLS[b].in) reach(s, v);
   settle(s, log);
 }
-const replay = (L, moves) => { const s = fresh(L.k, L.hooks, L.cols); for (const m of moves) act(s, m); return s; };
+/* see: called with the board at the start and after every move. */
+const replay = (L, moves, see) => { const s = fresh(L.k, L.hooks, L.cols); see?.(s); for (const m of moves) { act(s, m); see?.(s); } return s; };
+/* Mystery hives: q numbers them. Only the look of a waiting hive changes, never the layout, so a level is as winnable as before. None on easy levels, 3 to 5 on moderate ones, 5 to 7 on hard ones.
+   Never one that starts at the front or is tied. The first is always in a row you can see. */
+const ROWS = 4;
+function veil(L) {
+  if (!L.band || L.cols.some(c => c.some(o => o.q))) return L;
+  const R = mul(L.n * 31 + L.base), pool = L.cols.flatMap(c => c.flatMap((o, j) => j && !o.l ? [{ o, j }] : [])), want = L.band * 2 + 1 + L.base;
+  for (let q = 1; q <= want; q++) { const from = pool.filter(p => !p.o.q && (q > 1 || p.j < ROWS)); if (!from.length) break; from[Math.floor(R() * from.length)].o.q = q; }
+  return L;
+}
 /* Every hive has to go up, so a win always takes this many taps. Anything more was undone or was a power-up. */
 const parOf = L => tapsIn(L.cols) + (L.tool ? 1 : 0);
 /* The same board with one more hook. */

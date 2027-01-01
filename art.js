@@ -23,29 +23,18 @@ const ART = (() => {
   const box = (g, x, y, w, h, r, f) => { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); g.fillStyle = f; g.fill(); };
   const oval = (g, x, y, a, b, f) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); g.fillStyle = f; g.fill(); };
   const FONT = 'Fredoka,ui-rounded,system-ui,sans-serif', word = (g, s, x, y, z, f) => { g.font = `700 ${z}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = f; g.fillText(s, x, y + z * .05); };
-  /* One mark per colour, on the hives and scattered through the comb, for eyes that can't tell the colours apart. */
-  function mark(g, k, x, y, r) {
-    g.strokeStyle = g.fillStyle = skin[k].ink; g.lineWidth = Math.max(1.3, r * .34); g.lineCap = 'round'; g.beginPath();
-    const lines = a => { for (const [x1, y1, x2, y2] of a) { g.moveTo(x + r * x1, y + r * y1); g.lineTo(x + r * x2, y + r * y2); } g.stroke(); };
-    if (k === 0) { g.arc(x, y, r * .55, 0, 7); g.fill(); } else if (k === 1) lines([[-1, 0, 1, 0]]);
-    else if (k === 2) { g.arc(x, y, r * .75, 0, 7); g.stroke(); } else if (k === 3) { g.moveTo(x, y - r); g.lineTo(x + r, y + r * .7); g.lineTo(x - r, y + r * .7); g.closePath(); g.fill(); }
-    else if (k === 4) lines([[-.7, -.7, .7, .7], [.7, -.7, -.7, .7]]); else if (k === 5) lines([[0, -1, 0, 1]]); else if (k === 6) lines([[-1, 0, 1, 0], [0, -1, 0, 1]]);
-    else if (k === 7) lines([[-1, .4, 0, -.5], [0, -.5, 1, .4]]); else if (k === 8) g.fillRect(x - r * .6, y - r * .6, r * 1.2, r * 1.2); else if (k === 10) lines([[-.45, -.9, -.45, .9], [.45, -.9, .45, .9]]); else if (k === 11) lines([[-.8, .8, .8, -.8]]); else if (k === 12) lines([[-.8, -.8, .8, .8]]); else if (k === 9) lines([[-1, -.45, 1, -.45], [-1, .45, 1, .45]]);
-    else if (k === 13) lines([[-1, -.4, 0, .5], [0, .5, 1, -.4]]); else if (k === 14) lines([[-.4, -1, .5, 0], [.5, 0, -.4, 1]]); else if (k === 15) lines([[.4, -1, -.5, 0], [-.5, 0, .4, 1]]);
-    else if (k === 16) { g.moveTo(x, y + r); g.lineTo(x + r, y - r * .7); g.lineTo(x - r, y - r * .7); g.closePath(); g.fill(); } else if (k === 17) { g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); }
-    else if (k === 18) lines([[-.9, .5, .9, .5], [0, -.8, 0, .5]]); else if (k === 19) lines([[-.9, -.5, .9, -.5], [0, -.5, 0, .8]]); else if (k === 20) { g.moveTo(x, y - r); g.lineTo(x + r * .8, y); g.lineTo(x, y + r); g.lineTo(x - r * .8, y); g.closePath(); g.fill(); } else g.strokeRect(x - r * .7, y - r * .7, r * 1.4, r * 1.4);
-  }
-  /* The hive: whole when it is at the front or on a hook, low when it waits further back. o: low, marks, flip (mark on the right), squash (0 to 1), turn. */
-  const TALL = [[-29, 13, 15], [-19, 21, 17], [-6, 28, 18], [7, 25, 17]], LOW = [[-12, 22, 14], [-2, 26, 15]];
+  /* The hive. o: wait (not next, so faded), hide (a mystery: grey, with a question mark), squash (0 to 1), turn, thin (0 to 1, how far it has turned side-on). */
+  const BANDS = [[-29, 13, 15], [-19, 21, 17], [-6, 28, 18], [7, 25, 17]], MYSTERY = { face: '#b4aeb7', lip: '#77707c', band: '#a19aa5', door: '#3d3742', ink: '#ffffff', line: '#3d3742' };
   function hive(g, x, y, s, k, label, o = {}) {
-    const c = (o.low ? soft : skin)[k], bands = o.low ? LOW : TALL, shape = d => { g.beginPath(); for (const [t, w, h] of bands) g.roundRect(-w, t + d, w * 2, h, h / 2); };
-    g.save(); g.translate(x, y); if (o.turn) g.rotate(o.turn); g.scale(s, s); if (o.squash) { g.translate(0, 26); g.scale(1 + o.squash * .5, 1 - o.squash); g.translate(0, -26); }
+    const c = o.hide ? MYSTERY : (o.wait ? soft : skin)[k], shape = d => { g.beginPath(); for (const [t, w, h] of BANDS) g.roundRect(-w, t + d, w * 2, h, h / 2); };
+    g.save(); g.translate(x, y); if (o.turn) g.rotate(o.turn); g.scale(s * (1 - (o.thin || 0)), s); if (o.squash) { g.translate(0, 26); g.scale(1 + o.squash * .5, 1 - o.squash); g.translate(0, -26); }
+    /* a mystery has a dark outline, so it is never taken for a hive that really is grey */
+    if (o.hide) { g.lineWidth = 5; g.strokeStyle = c.line; shape(4.5); g.stroke(); shape(0); g.stroke(); }
     shape(4.5); g.fillStyle = c.lip; g.fill(); shape(0); g.fillStyle = c.face; g.fill();
-    g.save(); g.clip(); for (const [t, w, h] of bands) box(g, -w, t + h - 4.4, w * 2, 6, 3, c.band); g.restore();
-    if (!o.low) { g.beginPath(); g.ellipse(0, 24, 7, 7.5, 0, Math.PI, 0); g.fillStyle = c.door; g.fill(); }
+    g.save(); g.clip(); for (const [t, w, h] of BANDS) box(g, -w, t + h - 4.4, w * 2, 6, 3, c.band); g.restore();
+    g.beginPath(); g.ellipse(0, 24, 7, 7.5, 0, Math.PI, 0); g.fillStyle = c.door; g.fill();
     if (label === '✓') { g.beginPath(); g.moveTo(-9, 3); g.lineTo(-2.5, 9.5); g.lineTo(10, -4); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = c.ink; g.stroke(); }
-    else word(g, label, 0, o.low ? .5 : 3, o.low ? 18 : 23, c.ink);
-    if (o.marks) o.low ? mark(g, k, o.flip ? 18 : -18, 1, 3.4) : mark(g, k, 0, -20.5, 4);
+    else if (o.hide) word(g, '?', 0, 1, 34, c.line); else word(g, label, 0, 3, 23, c.ink);
     g.restore();
   }
   /* A bee seen from above, facing right. pose: 0 to 1, wings forward to back. */
@@ -60,5 +49,5 @@ const ART = (() => {
   /* Wings for a full hive about to leave. open: 0 to 1. */
   function wings(g, x, y, s, open, flap) { for (const z of [-1, 1]) { g.save(); g.translate(x + z * 21 * s, y - 9 * s); g.rotate(z * (.5 + flap * .35)); oval(g, z * 15 * s * open, -5 * s, 17 * s * open, 9 * s * open, '#ffffff'); oval(g, z * 15 * s * open, -2.5 * s, 12 * s * open, 5 * s * open, '#f6e6b8'); g.restore(); } }
   const HEART = new Path2D('M12 20.6C5.6 16.2 2.8 12.6 2.8 8.9 2.8 5.9 5 3.9 7.6 3.9c1.8 0 3.4 1 4.4 2.7 1-1.7 2.6-2.7 4.4-2.7 2.6 0 4.8 2 4.8 5 0 3.7-2.8 7.3-9.2 11.7z');
-  return { dye, dark, pale, ramp, clamp, smooth, back, hex, ring, cell, box, oval, word, mark, hive, bee, leaf, blossom, wings, HEART, face: k => skin[k].face, lip: k => skin[k].lip, ink: k => skin[k].ink };
+  return { dye, dark, pale, ramp, clamp, smooth, back, hex, ring, cell, box, oval, word, hive, bee, leaf, blossom, wings, HEART, face: k => skin[k].face, lip: k => skin[k].lip, ink: k => skin[k].ink };
 })();
