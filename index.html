@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Comb Over</title>
-<meta name="build" content="f6021fea70ab">
+<meta name="build" content="967747abd39c">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fff1cf">
 <meta name="description" content="A relaxing bee puzzle. No ads, nothing to buy.">
@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://lexac1.github.io/comb-over/icon-512.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <style>
-:root{--bg:#fff1cf;--tray:#fde4b0;--win:#ffe09a;--on:#3b2410;--card:#ffffff;--lip:#e8c98c;--ink:#2e1405;--sub:#7a3b00;--key:#ffd400;--keylip:#d19a00;--slot:#f3d397;--board:#fbe4ba;--boardlip:#e0b469;--frame:#f2b03a;--framelit:#ffdc8a;--frameline:#a86a12;--trayveil:#fbd79180;--tex:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2724.25%27 height=%2742%27%3E%3Cpath d=%27M0 7l12.12-7 12.13 7v14l-12.13 7L0 21zM12.12 28v14%27 fill=%27none%27 stroke=%27%23e0a94a%27 stroke-opacity=%27.3%27 stroke-width=%271.3%27/%3E%3C/svg%3E");--tie:#4a2c5e;--well:#fbe9c4;--edge:#a07a3c;--go:#008f35;--golip:#005e23;--pick:#0a4bff;--picklip:#0630a8;--red:#f5141d;color-scheme:light}
+:root{--bg:#fff1cf;--tray:#fde4b0;--win:#ffe09a;--on:#3b2410;--card:#ffffff;--lip:#e8c98c;--ink:#2e1405;--sub:#7a3b00;--key:#ffd400;--keylip:#d19a00;--slot:#f3d397;--board:#fbe4ba;--boardlip:#e0b469;--frame:#f2b03a;--framelit:#ffdc8a;--frameline:#a86a12;--trayveil:#fbd79180;--tex:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2724.25%27 height=%2742%27%3E%3Cpath d=%27M0 7l12.12-7 12.13 7v14l-12.13 7L0 21zM12.12 28v14%27 fill=%27none%27 stroke=%27%23e0a94a%27 stroke-opacity=%27.3%27 stroke-width=%271.3%27/%3E%3C/svg%3E");--well:#fbe9c4;--edge:#a07a3c;--go:#008f35;--golip:#005e23;--pick:#0a4bff;--picklip:#0630a8;--red:#f5141d;color-scheme:light}
 :root[data-look=orchard]{--bg:#ffe3cc;--tray:#ffcfab;--win:#ffcda6;--lip:#eeab7c;--slot:#f8b98d;--board:#ffdcc8;--boardlip:#e8945c;--frame:#f58a4c;--framelit:#ffc39c;--frameline:#a8481c;--trayveil:#ffbb8a80;--tex:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2724.25%27 height=%2742%27%3E%3Cpath d=%27M0 7l12.12-7 12.13 7v14l-12.13 7L0 21zM12.12 28v14%27 fill=%27none%27 stroke=%27%23ee9a63%27 stroke-opacity=%27.3%27 stroke-width=%271.3%27/%3E%3C/svg%3E");--well:#ffe3cf;--edge:#a35a2c}
 :root[data-look=dusk]{--bg:#e2f2ff;--tray:#c8e4fc;--win:#bfe0fb;--on:#0f2c47;--lip:#9cc6e8;--ink:#0f2740;--sub:#1d4f7c;--slot:#aed4f3;--board:#d5e5fa;--boardlip:#7fb3dd;--frame:#4f9be0;--framelit:#a9d3f8;--frameline:#1d4f8c;--trayveil:#aed6f980;--tex:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2724.25%27 height=%2742%27%3E%3Cpath d=%27M0 7l12.12-7 12.13 7v14l-12.13 7L0 21zM12.12 28v14%27 fill=%27none%27 stroke=%27%237fb6e6%27 stroke-opacity=%27.3%27 stroke-width=%271.3%27/%3E%3C/svg%3E");--well:#dbedfb;--edge:#4b7da6}
 *{box-sizing:border-box;min-width:0}
@@ -200,7 +200,7 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <div class="lab">Look</div><div class="row" id="looks"></div>
 <div class="row"><button id="snd"></button><button id="endless"></button></div>
 
-<details><summary>How to play</summary><p>Tap a hive to hang it on a free hook. Its bees gather cells of its colour that they can reach. A full hive flies off; one that is still waiting blocks its hook. Two hives joined by a vine, with the same blossom on each, leave together, so both must be at the front and they need two free hooks.</p><p>Three rows of hives show at a time. A number like +3 under a stack is how many more are waiting below; a blossom beside it is the other end of a vine. Moderate and hard levels have mystery hives: grey, with a question mark. Each one shows its colour and number when it reaches the front.</p><p>Tap a colour in the picture to count it. Ringed cells are within reach now.</p>
+<details><summary>How to play</summary><p>Tap a hive to hang it on a free hook. Its bees gather cells of its colour that they can reach. A full hive flies off; one that is still waiting blocks its hook. Two hives joined by a dotted line, with the same badge on each, leave together, so both must be at the front and they need two free hooks.</p><p>Three rows of hives show at a time. A number like +3 under a stack is how many more are waiting below; a small badge beside it means the other half of a pair is down there. Moderate and hard levels have mystery hives: a starry night with a question mark. Each one shows its colour and number when it reaches the front.</p><p>Tap a colour in the picture to count it. Ringed cells are within reach now.</p>
 <p>Every level can be won without a power-up, though some are very hard. Stars are for not wasting moves: undone taps and power-ups count, and a hint costs a star. Three stars earn a fast flight.</p><p>Levels go round from easy to hard. Easy ones have up to 5 colours, moderate ones 7 or 8, hard ones up to 11.</p><p>Every first win pays coins: 20, 30 or 50 by difficulty, and 5 a star. A replay pays 5. Spend them in the store: tap your coins, or a power-up you have run out of. A power-up is only used up if you win; undo or restart and it comes back.</p><p>Getting stuck costs a life and ends your streak. Every third win earns a life, and one comes back every 20 minutes. With Unlimited lives on, getting stuck only ends your streak. Three wins in a row earn an extra hook or a swap; ten earn a Clear colour and 100 coins.</p><p>Extra hook adds a hook. Clear colour takes one colour out of the picture and the stacks. Swap row trades every front hive with the one behind it.</p><p>Every picture you finish goes into a book under Trophies, four to a page. A full page earns a cup and 25 coins. Three stars on the whole page turn the cup gold. A whole book earns 200 coins and three power-ups. Medals grow with what you collect.</p></details>
 <div class="row"><button id="shut" class="go">Keep playing</button></div></dialog>
 <script src="pictures.js?v=d3ba594f"></script>
@@ -211,6 +211,6 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <script src="books.js?v=3b883d02"></script>
 <script src="rules.js?v=e5beee5b"></script>
 <script src="trophies.js?v=85ad3b30"></script>
-<script src="art.js?v=3eb953f8"></script>
-<script src="game.js?v=1dc0f377"></script>
+<script src="art.js?v=edf8bf43"></script>
+<script src="game.js?v=3a3d25f0"></script>
 </body></html>

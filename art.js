@@ -30,16 +30,17 @@ const ART = (() => {
   const box = (g, x, y, w, h, r, f) => { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); g.fillStyle = f; g.fill(); };
   const oval = (g, x, y, a, b, f) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); g.fillStyle = f; g.fill(); };
   const FONT = 'Fredoka,ui-rounded,system-ui,sans-serif', word = (g, s, x, y, z, f) => { g.font = `700 ${z}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = f; g.fillText(s, x, y + z * .05); };
-  /* The hive. o: wait (not next, so faded), hide (a mystery: grey, with a question mark), squash (0 to 1), turn, thin (0 to 1, how far it has turned side-on). */
-  const BANDS = [[-29, 13, 15], [-19, 21, 17], [-6, 28, 18], [7, 25, 17]], MYSTERY = { face: '#b4aeb7', lip: '#77707c', band: '#a19aa5', door: '#3d3742', ink: '#ffffff', line: '#3d3742' };
+  /* The hive. o: wait (not next, so faded), hide (a mystery: a starry night sky, with a gold question mark), squash (0 to 1), turn, thin (0 to 1, how far it has turned side-on). */
+  const BANDS = [[-29, 13, 15], [-19, 21, 17], [-6, 28, 18], [7, 25, 17]], MYSTERY = { face: '#3d1f73', lip: '#1b0c33', band: '#30175c', door: '#3d1f73', ink: '#ffc400', line: '#ffc400' }, STARS = [[-17, -11, 3.6], [18, -12, 2.6], [-21, 8, 2.8], [20, 7, 4], [-15, 18, 2.4], [0, -23, 2.8]];
   function hive(g, x, y, s, k, label, o = {}) {
     const c = o.hide ? MYSTERY : (o.wait ? soft : skin)[k], shape = d => { g.beginPath(); for (const [t, w, h] of BANDS) g.roundRect(-w, t + d, w * 2, h, h / 2); };
     g.save(); g.translate(x, y); if (o.turn) g.rotate(o.turn); g.scale(s * (1 - (o.thin || 0)), s); if (o.squash) { g.translate(0, 26); g.scale(1 + o.squash * .5, 1 - o.squash); g.translate(0, -26); }
-    /* a mystery has a dark outline, so it is never taken for a hive that really is grey */
+    /* a mystery has a gold outline, which no real hive has */
     if (o.hide) { g.lineWidth = 5; g.strokeStyle = c.line; shape(4.5); g.stroke(); shape(0); g.stroke(); }
     shape(4.5); g.fillStyle = c.lip; g.fill(); shape(0); g.fillStyle = c.face; g.fill();
     g.save(); g.clip(); for (const [t, w, h] of BANDS) box(g, -w, t + h - 4.4, w * 2, 6, 3, c.band); g.restore();
-    g.beginPath(); g.ellipse(0, 24, 7, 7.5, 0, Math.PI, 0); g.fillStyle = c.door; g.fill();
+    if (o.hide) for (const [a, b, r] of STARS) { g.beginPath(); for (let i = 0; i < 8; i++) { const q = i * TAU / 8, R = i % 2 ? r * .38 : r; g.lineTo(a + R * Math.sin(q), b - R * Math.cos(q)); } g.closePath(); g.fillStyle = '#ffe27a'; g.fill(); }
+    else { g.beginPath(); g.ellipse(0, 24, 7, 7.5, 0, Math.PI, 0); g.fillStyle = c.door; g.fill(); }
     if (label === '✓') { g.beginPath(); g.moveTo(-9, 3); g.lineTo(-2.5, 9.5); g.lineTo(10, -4); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = c.ink; g.stroke(); }
     else if (o.hide) word(g, '?', 0, 1, 34, c.line); else word(g, label, 0, 3, 23, c.ink);
     g.restore();
@@ -52,11 +53,18 @@ const ART = (() => {
     oval(g, -2, 0, 8.9, 6.3, INKY); g.beginPath(); g.ellipse(-2, 0, 8, 5.4, 0, 0, TAU); g.fillStyle = f; g.fill(); g.save(); g.clip(); box(g, -6.2, -6, 1.7, 12, .8, stripe); box(g, -1.9, -6, 1.7, 12, .8, stripe); g.restore();
     oval(g, 6.2, 0, 3.7, 3.7, INKY); oval(g, 7.4, -1.5, 1, 1, '#fff'); oval(g, 7.4, 1.5, 1, 1, '#fff');
   }
-  /* A leaf growing from x, y at angle a, and a blossom. Both have a dark edge, so they stay clear on any ground. */
+  /* A leaf growing from x, y at angle a. */
   function leaf(g, x, y, l, a, f, edge, w) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .45, -l * .52, l, 0); g.quadraticCurveTo(l * .45, l * .52, 0, 0); g.closePath(); if (edge) { g.lineJoin = 'round'; g.lineWidth = w * 2; g.strokeStyle = edge; g.stroke(); } g.fillStyle = f; g.fill(); g.restore(); }
-  function blossom(g, x, y, r, f, edge, w) { for (const [d, c] of [[w, edge], [0, f]]) for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - TAU / 4; oval(g, x + r * .56 * Math.cos(a), y + r * .56 * Math.sin(a), r * .44 + d, r * .44 + d, c); } oval(g, x, y, r * .36 + w * .7, r * .36 + w * .7, edge); oval(g, x, y, r * .36, r * .36, '#ffc31f'); }
+  /* Tied hives wear the same badge: its own shape and its own colour, so a pair can be told by either. n: which pair. */
+  const BADGES = [['#f5141d', (g, r) => { g.scale(r / 11, r / 11); g.translate(-12, -12.6); g.fill(HEART); }],
+    ['#0a4bff', (g, r) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * TAU / 10, R = i % 2 ? r * .46 : r; g.lineTo(R * Math.sin(a), -R * Math.cos(a)); } g.fill(); }],
+    ['#8b3dff', (g, r) => { g.beginPath(); g.arc(0, 0, r * .9, .9, 5.4); g.arc(r * .42, -r * .1, r * .68, 5, 1.2, true); g.fill(); }],
+    ['#009a3a', (g, r) => { g.beginPath(); for (let i = 0; i < 4; i++) g.lineTo(r * Math.sin(i * TAU / 4), -r * Math.cos(i * TAU / 4)); g.fill(); }],
+    ['#ff7f00', (g, r) => { for (let i = 0; i < 3; i++) { const a = i * TAU / 3 - TAU / 4; oval(g, Math.cos(a) * r * .45, Math.sin(a) * r * .45, r * .5, r * .5, '#fff'); } }],
+    ['#008296', (g, r) => { box(g, -r * .3, -r * .9, r * .6, r * 1.8, r * .2, '#fff'); box(g, -r * .9, -r * .3, r * 1.8, r * .6, r * .2, '#fff'); }]];
+  function badge(g, x, y, r, n, lit) { const [c, draw] = BADGES[n % BADGES.length]; oval(g, x, y, r * 1.2, r * 1.2, lit ? '#fff' : '#2b1226'); oval(g, x, y, r, r, c); g.save(); g.translate(x, y); g.fillStyle = '#fff'; draw(g, r * .66); g.restore(); }
   /* Wings for a full hive about to leave. open: 0 to 1. */
   function wings(g, x, y, s, open, flap) { for (const z of [-1, 1]) { g.save(); g.translate(x + z * 21 * s, y - 9 * s); g.rotate(z * (.5 + flap * .35)); oval(g, z * 15 * s * open, -5 * s, 17 * s * open, 9 * s * open, '#ffffff'); oval(g, z * 15 * s * open, -2.5 * s, 12 * s * open, 5 * s * open, '#f6e6b8'); g.restore(); } }
   const HEART = new Path2D('M12 20.6C5.6 16.2 2.8 12.6 2.8 8.9 2.8 5.9 5 3.9 7.6 3.9c1.8 0 3.4 1 4.4 2.7 1-1.7 2.6-2.7 4.4-2.7 2.6 0 4.8 2 4.8 5 0 3.7-2.8 7.3-9.2 11.7z');
-  return { dye, dark, pale, ramp, clamp, smooth, back, hex, ring, cell, box, oval, word, hive, bee, leaf, blossom, wings, HEART, face: k => skin[k].face, lip: k => skin[k].lip, ink: k => skin[k].ink };
+  return { dye, dark, pale, ramp, clamp, smooth, back, hex, ring, cell, box, oval, word, hive, bee, leaf, badge, tint: n => BADGES[n % BADGES.length][0], wings, HEART, face: k => skin[k].face, lip: k => skin[k].lip, ink: k => skin[k].ink };
 })();

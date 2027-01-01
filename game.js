@@ -3,7 +3,7 @@
 const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const NAMES = { gold: 'Yellow', red: 'Red', blue: 'Blue', green: 'Green', violet: 'Violet', white: 'White', navy: 'Navy', cyan: 'Bright blue', magenta: 'Hot pink', orange: 'Orange', black: 'Black', grey: 'Grey', crimson: 'Dark red', peach: 'Peach', lemon: 'Lemon', lime: 'Lime', forest: 'Dark green', mint: 'Mint', sky: 'Sky blue', lilac: 'Lilac', pink: 'Pink', silver: 'Silver' };
-const LOOKS = { honey: 'Cream', orchard: 'Peach', dusk: 'Sky' }, INK = '#3a2016', LEAF = '#12cf5a', LEAF2 = '#009a3a', STRAP = ['#ffffff', '#c6ff1a', '#00f0d0', 'tie', '#ffb7de'];
+const LOOKS = { honey: 'Cream', orchard: 'Peach', dusk: 'Sky' }, INK = '#3a2016', LEAF = '#12cf5a', LEAF2 = '#009a3a';
 /* PACE: picture widths a bee flies per second. */
 const MAX = 5, REST = 20 * 60e3, PACE = .45, FAST = 3.5, RUSH = 6, LAST = Math.max(200, DRAWN.length), KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
@@ -91,7 +91,7 @@ function press(i) {
   const empty = hung.flatMap((h, j) => h ? [] : [j]), tied = S.cols[i][0].l;
   if (!can(S, i) || empty.length < (tied ? 2 : 1)) {
     shake = [i, performance.now()]; if (tied) pulse = [tied, performance.now()]; tone(150, .1);
-    return say(tied && mate(S, i) < 0 ? 'Its vine is tied to a hive further back' : tied ? 'A tied pair needs two free hooks' : 'Every hook is full');
+    return say(tied && mate(S, i) < 0 ? 'Its pair is further back. Both must be at the front' : tied ? 'A tied pair needs two free hooks' : 'Every hook is full');
   }
   glow = -1; sv.moves.push(i); sv.used++; const log = [], came = []; tap(S, i, log);
   for (const e of log) if (e.t === 'enter') { const j = empty.shift(), h = { k: e.k, cap: e.n, got: 0, todo: [], in: false, ready: 0, fly: 0, col: e.col }; hopped[e.col] = last; hung[j] = seat[e.h] = h; came.push(h); } else seat[e.h].todo.push(e.cell);
@@ -116,7 +116,7 @@ function pay(n) { sv.coins = Math.max(0, sv.coins + n); }
 /* Could this one help right now? */
 const useful = k => k === 'hook' ? S.hooks.length < 6 : k === 'clear' ? S.left > 0 : k === 'swap' ? free(S) > 0 && traded(S.cols) !== S.cols : false;
 /* Why this one would do nothing right now, or ''. */
-const blocked = k => k === 'hook' && S.hooks.length > 5 ? 'Six hooks is the most' : k === 'swap' && traded(S.cols) === S.cols ? S.cols.some(c => c.length > 1) ? 'The vines are in the way. Try after the next hive' : 'No stack has a second hive' : '';
+const blocked = k => k === 'hook' && S.hooks.length > 5 ? 'Six hooks is the most' : k === 'swap' && traded(S.cols) === S.cols ? S.cols.some(c => c.length > 1) ? 'The linked hives are in the way. Try after the next hive' : 'No stack has a second hive' : '';
 /* The one place coins turn into a power-up. */
 function buy(k) { if (sv.coins < KIT[k].price) return false; pay(-KIT[k].price); give(k); [784, 1046].forEach((f, i) => setTimeout(() => tone(f, .06), i * 80)); refresh(); save(); return true; }
 function useItem(kind) {
@@ -377,6 +377,37 @@ function sulk(t, heart) {
     g.translate(0, 1.4); g.fillStyle = '#990a10'; g.fill(ART.HEART); g.translate(0, -1.4); g.fillStyle = '#f5141d'; g.fill(ART.HEART); g.restore();
   }
 }
+/* The links between tied hives: a dotted line in the pair's colour through the gaps, so it never crosses a hive or a number, and the pair's badge on both. When the other hive is below the last row the line points down and a small badge waits by that stack's count. */
+/* A line with rounded turns, as points about a pixel apart. */
+function walk(c, r) {
+  const P = [c[0]]; for (let i = 1; i < c.length; i++) {
+    const a = c[i - 1], b = c[i], n = c[i + 1], A = P.at(-1), D = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, N = n && Math.hypot(n[0] - b[0], n[1] - b[1]) || 1, q = n ? Math.min(r, D / 2, N / 2) : 0, e = [b[0] - (b[0] - a[0]) / D * q, b[1] - (b[1] - a[1]) / D * q], m = Math.ceil(Math.hypot(e[0] - A[0], e[1] - A[1]));
+    for (let t = 1; t <= m; t++) P.push([A[0] + (e[0] - A[0]) * t / m, A[1] + (e[1] - A[1]) * t / m]);
+    if (q) { const f = [b[0] + (n[0] - b[0]) / N * q, b[1] + (n[1] - b[1]) / N * q]; for (let t = .1; t < 1.05; t += .1) P.push([0, 1].map(d => (1 - t) ** 2 * e[d] + 2 * t * (1 - t) * b[d] + t * t * f[d])); }
+  }
+  return P;
+}
+/* ties: { a, b, n, lit }, a to the left of b, each end { i: stack, j: row, x, y, off: below the last row }. */
+function links(ties) {
+  const { s, cw, row } = G, used = {}, lanes = {}, shafts = {}, badges = [], put = (k, t, p, q) => (shafts[k] ??= []).push({ t, lo: Math.min(p, q), hi: Math.max(p, q) });
+  const draw = (P, t) => { for (const [w, c] of [[10, t.lit ? '#ffffff' : INK], [6, ART.tint(t.n)]]) { g.lineWidth = w * s; g.strokeStyle = c; g.beginPath(); P.forEach(([x, y]) => g.lineTo(x, y)); g.stroke(); } let d = 0, next = 4.5 * s; for (let i = 1; i < P.length; i++) { d += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (d >= next) { ART.oval(g, ...P[i], 1.5 * s, 1.5 * s, '#fff'); next += 9 * s; } } };
+  /* Links that go up or down the same gap get a side each. */
+  for (const t of ties) { const { a, b } = t; if (a.off || b.off) { const v = a.off ? b : a; put(a.off ? v.i - 1 : v.i, t, v.j, v.j + .5); continue; } const r = Math.max(a.j, b.j) - .5; if (b.i - a.i === 1) put(a.i, t, a.j, b.j); else { put(a.i, t, a.j, r); put(b.i - 1, t, b.j, r); } }
+  const shift = (k, t) => { const all = shafts[k], me = all.find(v => v.t === t), left = v => (v.t.a.i === k && !v.t.a.off ? 0 : 10) + all.indexOf(v) * .1, hit = all.filter(v => v !== me && v.lo <= me.hi && v.hi >= me.lo); return hit.length ? (hit.some(v => left(v) < left(me)) ? 5.5 : -5.5) * s : 0; };
+  g.lineCap = g.lineJoin = 'round';
+  for (const t of ties) {
+    const { a, b, n, lit } = t, out = 27 * s, up = -6 * s;
+    if (a.off || b.off) {
+      const v = a.off ? b : a, w = a.off ? a : b, d = a.off ? -1 : 1, x = v.x + d * out, y = v.y + up, gx = v.x + d * cw / 2 + shift(a.off ? v.i - 1 : v.i, t), m = used[w.i] = (used[w.i] || 0) + 1;
+      draw(walk([[x, y], [gx, y], [gx, v.y + 27 * s]], 8 * s), t); badges.push([x, y, 10 * s, n, lit], [w.x + (m % 2 ? 1 : -1) * (23 + 17 * (m - 1 >> 1)) * s, rowPos(ROWS - 1) + 39 * s, 7 * s, n, lit]); continue;
+    }
+    const A = [a.x + out, a.y + up], Z = [b.x - out, b.y + up]; let c;
+    if (b.i - a.i === 1) { const m = (A[0] + Z[0]) / 2 + shift(a.i, t); c = a.j === b.j ? [A, [m, A[1] + 9 * s], Z] : [A, [m, A[1]], [m, Z[1]], Z]; }
+    else { const lo = Math.max(a.j, b.j), k = lanes[lo] = (lanes[lo] || 0) + 1, y = rowPos(lo) - (lo ? row / 2 - s : 33 * s) + (k > 1 ? 4 * s : 0), p = a.x + cw / 2 + shift(a.i, t), q = b.x - cw / 2 + shift(b.i - 1, t); c = [A, [p, A[1]], [p, y], [q, y], [q, Z[1]], Z]; }
+    draw(walk(c, 9 * s), t); badges.push([...A, 10 * s, n, lit], [...Z, 10 * s, n, lit]);
+  }
+  for (const v of badges) ART.badge(g, ...v);
+}
 const wobble = (t, k = 7, w = 22) => t < 0 || t > 1 ? 0 : Math.exp(-t * k) * Math.cos(t * w);
 function draw(now) {
   const { W, H, s, u, r } = G; g.clearRect(0, 0, W, H);
@@ -422,30 +453,20 @@ function draw(now) {
   });
   /* waiting hives: a grid of ROWS, faded behind the front one. The stack hops up one by one when its front hive goes; the last row grows in from the ones below. */
   const place = (i, j) => { const t = hopped[i] && !calm ? now - hopped[i] : 1e9, v = back(ramp(t, 40 + j * 65, 320 + j * 65), 2.2); return { x: stackPos(i).x + (!j && shake[0] === i && now - shake[1] < 320 ? Math.sin((now - shake[1]) / 22) * 5 : 0), y: rowPos(j) + (rowPos(j + 1) - rowPos(j)) * (1 - v), z: j === ROWS - 1 ? Math.max(0, v) : 1, v: ramp(t, 40, 400) }; };
-  /* A vine whose other end is below the last row hangs down, and its blossom waits by that stack's count. */
-  /* Tied hives are joined by a vine. It runs behind any stack in between, and the same blossom sits on both hives. Every pair on the board has its own colour, one no hive uses. */
-  const ends = {}; if (!pour) S.cols.forEach((c, i) => c.forEach((o, j) => { if (o.l) (ends[o.l] ??= []).push(j < ROWS ? place(i, j) : { x: stackPos(i).x, y: 0, off: true }); }));
-  const cords = Object.entries(ends).filter(e => e[1].length > 1 && !e[1].every(o => o.off)).map(([l, [a, b]]) => ({ off: [a.off, b.off], f: pulse[0] === +l && now - pulse[1] < 900 && (now - pulse[1]) % 300 < 170 ? '#ffffff' : STRAP[(l - 1) % STRAP.length].replace('tie', V.tie), p: a.off || b.off ? [(a.off ? b.x - 23 * s : a.x + 23 * s), (a.off ? b.y : a.y) + 3 * s, a.off ? a.x : b.x] : [a.x + 23 * s, a.y + 3 * s, b.x - 23 * s, b.y + 3 * s] })), tails = cords.filter(c => c.p.length < 4), vines = cords.filter(c => c.p.length > 3), waits = {};
-  g.lineCap = g.lineJoin = 'round';
-  for (const { f, off, p: [x, y] } of tails) { const d = off[0] ? -1 : 1; for (const [w, z] of [[11, INK], [5.5, f]]) { g.lineWidth = w * s; g.strokeStyle = z; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + d * 12 * s, y + 6 * s, x + d * 11 * s, y + 24 * s); g.stroke(); } ART.leaf(g, x + d * 11 * s, y + 13 * s, 12 * s, d > 0 ? -.5 : Math.PI + .5, LEAF, INK, 1.5 * s); }
-  for (const { f, p: [x1, y1, x2, y2] } of vines) {
-    /* a long vine sags, so it never runs through the blossom of a hive it only passes */ const sag = (x2 - x1 > G.cw ? y1 < rowPos(0) + 6 * s && y2 < rowPos(0) + 6 * s ? 19 : 13 : 2) * s, yAt = x => y1 + (y2 - y1) * smooth(ramp(x, x1, x2)) + sag * Math.sin(ramp(x, x1, x2) * Math.PI), line = () => { g.beginPath(); g.moveTo(x1, y1); for (let i = 1; i <= 20; i++) { const x = x1 + (x2 - x1) * i / 20; g.lineTo(x, yAt(x)); } g.stroke(); };
-    for (const [w, z] of [[11, INK], [5.5, f]]) { g.lineWidth = w * s; g.strokeStyle = z; line(); }
-    /* two leaves in every gap between stacks, where they can be seen */
-    for (let x = x1 - 23 * s + G.cw / 2, i = 0; x < x2; x += G.cw, i++) for (const side of [-1, 1]) { const X = x + side * 5 * s - 3 * s, y = yAt(X), a = Math.atan2(yAt(X + 2) - y, 2); ART.leaf(g, X, y + side * 2 * s, 12 * s, a + side * (.95 + (calm ? 0 : Math.sin(now / 600 + i * 2 + side) * .12)), LEAF, INK, 1.5 * s); }
-  }
+  /* Every pair in the level keeps its own badge from start to end. */
+  const pairs = L.pairs ??= [...new Set(L.cols.flat().map(o => o.l).filter(Boolean))], ends = {}; if (!pour) S.cols.forEach((c, i) => c.forEach((o, j) => { if (o.l) (ends[o.l] ??= []).push({ i, j, off: j >= ROWS, ...(j < ROWS ? place(i, j) : { x: stackPos(i).x, y: 0 }) }); }));
+  const ties = Object.entries(ends).filter(e => e[1].length > 1 && !e[1].every(o => o.off)).map(([l, [a, b]]) => ({ a, b, n: pairs.indexOf(+l), lit: pulse[0] === +l && now - pulse[1] < 900 && (now - pulse[1]) % 300 < 170 }));
   S.cols.forEach((c, i) => {
     const more = c.length - ROWS; if (more > 0 && !pour) ART.word(g, '+' + more, stackPos(i).x, rowPos(ROWS - 1) + 39 * s, 15 * s, V.ink);
     for (let j = Math.min(ROWS, c.length) - 1; j >= 0; j--) {
       const p = place(i, j), z = pour ? back((pt - 300 - i * 70 - j * 55) / 260) : 1; if (z <= .02) continue;
       if (!j && glow === i) { const q = calm ? 0 : Math.sin(now / 180) * 2; g.beginPath(); g.roundRect(p.x - 35 * s - q, p.y - 36 * s - q, 70 * s + q * 2, 72 * s + q * 2, 22 * s); g.fillStyle = V.card; g.fill(); g.lineWidth = 4; g.strokeStyle = V.pick; g.stroke(); }
-      /* a mystery hive reaching the front turns round once: grey side away, colour side to you */
+      /* a mystery hive reaching the front turns round once: night side away, colour side to you */
       const turn = !j && c[j].q && p.v < 1 && flips[i] === c[j].q ? p.v : 1;
       ART.hive(g, p.x, p.y, s * .92 * p.z * z, c[j].k, c[j].n, { wait: j > 0, hide: hidden(c[j], j) || turn < .5, thin: turn < 1 ? 1 - Math.max(.06, Math.abs(Math.cos(turn * Math.PI))) : 0 });
     }
   });
-  for (const { f, p: [x1, y1, x2, y2] } of vines) for (const [x, y] of [[x1 + s, y1], [x2 - s, y2]]) ART.blossom(g, x, y, 10 * s, f, INK, 1.8 * s);
-  for (const { f, p: [x, y, far] } of tails) { const n = waits[far] = (waits[far] || 0) + 1; ART.blossom(g, x, y, 10 * s, f, INK, 1.8 * s); ART.blossom(g, far + (n % 2 ? 1 : -1) * (21 + 17 * (n - 1 >> 1)) * s, rowPos(ROWS - 1) + 39 * s, 7 * s, f, INK, 1.5 * s); }
+  links(ties);
   /* bees: outbound keeps one side of the trail, homebound the other */
   for (const b of bees) {
     const im = beesOf(b.k)[calm ? 0 : Math.floor(now / 45 + b.cell) % POSES], w = im.w, p = along(b.way, b.d), side = u * .42, turn = p.a + (b.home ? Math.PI : 0);
@@ -664,7 +685,7 @@ function menu() {
   if (!$('opts').open) $('opts').showModal();
 }
 function look() {
-  document.documentElement.dataset.look = sv.look; const css = getComputedStyle(document.documentElement); for (const k of ['bg', 'tray', 'card', 'ink', 'slot', 'board', 'boardlip', 'frame', 'framelit', 'frameline', 'trayveil', 'pick', 'tie', 'edge']) V[k] = css.getPropertyValue('--' + k).trim();
+  document.documentElement.dataset.look = sv.look; const css = getComputedStyle(document.documentElement); for (const k of ['bg', 'tray', 'card', 'ink', 'slot', 'board', 'boardlip', 'frame', 'framelit', 'frameline', 'trayveil', 'pick', 'edge']) V[k] = css.getPropertyValue('--' + k).trim();
   document.querySelector('meta[name=theme-color]').content = V.bg; ART.dye(COL, ['white', 'cyan', 'gold', 'peach', 'lemon', 'lime', 'mint', 'sky', 'lilac', 'pink', 'silver'], V.tray); swarm = {}; dirty = true;
 }
 
