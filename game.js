@@ -8,8 +8,8 @@ const LOOKS = { honey: 'Cream', orchard: 'Peach', dusk: 'Sky' }, INK = '#3a2016'
 const MAX = 5, REST = 20 * 60e3, PACE = .38, FAST = 3.5, RUSH = 6, LAST = Math.max(200, DRAWN.length), KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
 const DEAL = 13; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
-const sv = { deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, met: false, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false, base: 1, now: 1, mix: false, used: 0, wins: 0, streak: 0, coins: 100, stars: {}, at_: {}, items: { swap: 1, hook: 1, clear: 1 } };
-/* met: has seen a mystery hive explained. used: taps on this level, undone ones too. wins: every third earns a life. stars: the best rating per level. at_: the difficulty each was won at, so the album shows the same picture. */
+const sv = { deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, met: false, endless: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false, base: 1, now: 1, mix: false, used: 0, wins: 0, streak: 0, coins: 100, stars: {}, at_: {}, items: { swap: 1, hook: 1, clear: 1 } };
+/* endless: unlimited lives, on while the game is being play-tested. For a release set it to false here. met: has seen a mystery hive explained. used: taps on this level, undone ones too. wins: every third earns a life. stars: the best rating per level. at_: the difficulty each was won at, so the album shows the same picture. */
 /* base: the difficulty chosen in the menu. now: the one this picture was dealt with. mix: next pictures come in any order. */
 /* hung: the hive you see on each hook. seat: which of those hives each hook in the rules means. by: the hive whose bee is after a cell. */
 let L, S, G = {}, bees = [], hung = [], seat = [], gone = [], by = [], puffs = [], petals = [], clock = 0, last = 0, over = null, glow = -1, pulse = [0, 0], shake = [-1, 0], dirty = true, toned = 0, ac;
@@ -17,8 +17,9 @@ const comb = document.createElement('canvas'), wings = [0, 1, 2].map(() => docum
 let V = {}; /* the look's colours, read from the page's styles */
 
 /* Lives are earned or waited for. */
-function rest() { while (sv.lives < MAX && Date.now() - sv.at >= REST) { sv.lives++; sv.at += REST; } }
-function spend() { rest(); if (sv.lives === MAX) sv.at = Date.now(); sv.lives = Math.max(0, sv.lives - 1); sv.streak = 0; }
+function rest() { if (sv.endless) sv.lives = MAX; while (sv.lives < MAX && Date.now() - sv.at >= REST) { sv.lives++; sv.at += REST; } }
+const hearts = () => sv.endless ? '∞' : '' + sv.lives;
+function spend() { rest(); sv.streak = 0; if (sv.endless) return; if (sv.lives === MAX) sv.at = Date.now(); sv.lives = Math.max(0, sv.lives - 1); }
 /* Power-ups are only used up by a win: undo or start again and they come back. */
 function refund(ms) { for (const m of ms) if (kindOf(m)) sv.items[kindOf(m)]++; }
 const wait = () => { const m = Math.max(0, REST - (Date.now() - sv.at)); return Math.floor(m / 6e4) + ':' + String(Math.floor(m / 1e3) % 60).padStart(2, '0'); };
@@ -80,7 +81,7 @@ function refresh() {
   const par = parOf(L), all = L.cols.flat().length, up = all - S.cols.flat().length;
   $('ln').innerHTML = (L.tool ? pic('need') : '') + '<span class="w">Level </span>' + L.n; if ($('cs').textContent !== sv.coins.toLocaleString('en-US')) { if ($('cs').textContent) bump($('wallet').firstElementChild); $('cs').textContent = sv.coins.toLocaleString('en-US'); } $('mv').textContent = sv.used + '/' + par; $('bar').style.width = up ? `max(24px,${100 * up / all}%)` : 0; $('track').classList.toggle('over', sv.used > par); $('lv').setAttribute('aria-label', `Level ${L.n}, ${L.tag}. ${sv.used} moves, best possible ${par}`);
   for (const k in KIT) { const b = $('k-' + k), n = have(k), c = b.querySelector('.count'), t = n ? '' + n : '+'; if (c.textContent !== t) { if (c.textContent) bump(c); c.textContent = t; } c.classList.toggle('more', !n); b.classList.toggle('none', !n && !(k === 'fast' && sv.fastOn)); b.setAttribute('aria-pressed', armed === k || k === 'fast' && sv.fastOn); b.setAttribute('aria-label', n ? `${KIT[k].name}: ${n} left` : `${KIT[k].name}: none left. Open the store`); }
-  if ($('ls').textContent !== '' + sv.lives) { if ($('ls').textContent) bump($('lives').firstElementChild); $('ls').textContent = sv.lives; } $('purse').setAttribute('aria-label', `${sv.lives} lives, ${sv.coins} coins. Open the store`);
+  if ($('ls').textContent !== hearts()) { if ($('ls').textContent) bump($('lives').firstElementChild); $('ls').textContent = hearts(); } $('purse').setAttribute('aria-label', `${sv.endless ? 'Unlimited' : sv.lives} lives, ${sv.coins} coins. Open the store`);
   S.cols.forEach((c, i) => { const b = $('t' + i); b.disabled = !c.length; b.setAttribute('aria-label', c.length ? `Stack ${i + 1}: ${KEYS[c[0].k]} hive, ${c[0].n} cells` : `Stack ${i + 1}: empty`); });
 }
 function press(i) {
@@ -141,7 +142,7 @@ function leave(h) { const j = hung.indexOf(h); hung[j] = null; offs.push({ j, k:
 const pic = n => { const [i, l] = n.split(' '); return `<svg class="i ${l || ''}" aria-hidden="true"><use href="#i-${i}"/></svg>`; };
 /* The store. When every hook is blocked the same panel offers a way out: use one you have, or buy it. */
 function shop(stuck) {
-  $('bt').textContent = stuck ? 'The hooks are blocked' : 'Store'; $('bp').textContent = stuck ? 'One of these could still save it. Close this and it costs a life.' : L.tool && !sv.moves.some(m => kindOf(m)) ? 'This level takes a power-up to win.' : 'Every win pays coins. Harder levels pay more.';
+  $('bt').textContent = stuck ? 'The hooks are blocked' : 'Store'; $('bp').textContent = stuck ? 'One of these could still save it.' + (sv.endless ? '' : ' Close this and it costs a life.') : L.tool && !sv.moves.some(m => kindOf(m)) ? 'This level takes a power-up to win.' : 'Every win pays coins. Harder levels pay more.';
   $('bc').textContent = sv.coins.toLocaleString('en-US'); $('bshut').textContent = stuck ? 'Give up' : 'Close'; $('kit').innerHTML = '';
   for (const k in KIT) {
     const v = KIT[k], n = have(k), use = stuck && n > 0; if (stuck && !useful(k)) continue;
@@ -280,7 +281,7 @@ function step(now, dt) {
     if (offered !== sv.moves.length && !sv.stuck && Object.keys(KIT).some(k => useful(k) && (have(k) || sv.coins >= KIT[k].price))) { offered = sv.moves.length; return shop(true); }
     const fresh = !sv.stuck && !replayed();
     if (!sv.stuck) { sv.stuck = sv.help = true; if (fresh) spend(); save(); refresh(); }
-    finish('lose', fresh, () => { lost(); $('lose').showModal(); });
+    finish('lose', fresh && !sv.endless, () => { lost(); $('lose').showModal(); });
   }
 }
 
@@ -441,7 +442,7 @@ const wide = () => NC + 1.6, tall = () => (NR - 1) * .866 + 3.28;
 function mini(c, k, F = 0) { const x = c.getContext('2d'), u = (c.width - 2 * F) / wide(); if (F) mount(x, F, F, u * wide(), u * tall(), F); else ART.box(x, 0, 0, c.width, u * tall(), c.width * .0735, V.board); CELLS.forEach((v, i) => { if (k[i] >= 0) ART.hex(x, c.width / 2 + (v.x - MX) * u, F + u * (tall() / 2 + (v.y - MY) * .866), u * .6, ART.face(k[i])); }); }
 function lost() {
   rest(); const free = replayed(), out = !free && !sv.lives;
-  $('lp').textContent = free ? 'This is a replay, so it cost no life.' : out ? `That was your last life. The next one arrives in ${wait()}, or win a finished picture again to earn one.` : `That cost a life. You have ${sv.lives} left.`;
+  $('lp').textContent = sv.endless ? 'Unlimited lives are on, so it cost nothing.' : free ? 'This is a replay, so it cost no life.' : out ? `That was your last life. The next one arrives in ${wait()}, or win a finished picture again to earn one.` : `That cost a life. You have ${sv.lives} left.`;
   $('lundo').disabled = $('lagain').disabled = out; $('lalbum').hidden = !out || !sv.done.length;
 }
 const CHIP = { fast: ['#f5141d', 'bolt'], swap: ['#0a4bff', 'swap l'], hook: ['#ff7f00', 'hook l'], clear: ['#a23bff', 'clear'], bonus: ['#ff7f00', 'coin'], life: ['#f5141d', 'heart'], streak: ['#008f35'] };
@@ -468,7 +469,7 @@ function won() {
   if (sv.wins % 3 === 0 && sv.lives < MAX) { sv.lives++; got.push(['life', 'Extra life']); }
   /* Trophies this win earned are paid now and shown after the picture lands. Older ones wait on the trophies page. */
   const zs = award(TROPHY.due(sv).filter(k => !owed.has(k)));
-  sv.n = nextUp(); sv.moves = []; sv.used = 0; sv.fastOn = sv.help = false; save(); $('ls').textContent = sv.lives;
+  sv.n = nextUp(); sv.moves = []; sv.used = 0; sv.fastOn = sv.help = false; save(); $('ls').textContent = hearts();
   mini($('winpic'), L.k, 34); $('wt').textContent = L.name; $('stars').innerHTML = [0, 1, 2].map(i => starSvg(i, i < stars)).join(''); $('stars').setAttribute('aria-label', stars + ' of 3 stars');
   if (!calm) for (let i = 0; i < stars; i++) setTimeout(() => tone([659, 784, 1046][i], .08), 700 + i * 280);
   $('wp').textContent = `${took} moves, ${took <= par ? 'the fewest possible' : 'fewest possible ' + par}`;
@@ -596,7 +597,7 @@ const SWATCH = { honey: ['#fff1cf', '#efc878'], orchard: ['#ffdcc0', '#f5a66f'],
 function menu() {
   rest(); $('looks').innerHTML = '';
   for (const k in LOOKS) { const b = document.createElement('button'); b.innerHTML = `<i style="background:${SWATCH[k][0]};border-color:${SWATCH[k][1]}"></i>${LOOKS[k]}`; b.setAttribute('aria-pressed', sv.look === k); b.onclick = () => { sv.look = k; look(); save(); menu(); }; $('looks').append(b); }
-  $('snd').textContent = 'Sound ' + (sv.snd ? 'on' : 'off');
+  $('snd').textContent = 'Sound ' + (sv.snd ? 'on' : 'off'); $('endless').textContent = 'Unlimited lives ' + (sv.endless ? 'on' : 'off'); $('endless').setAttribute('aria-pressed', sv.endless);
   $('bases').innerHTML = ''; BASES.forEach((v, i) => { const b = document.createElement('button'); b.textContent = v.name; b.setAttribute('aria-pressed', sv.base === i); b.onclick = () => { sv.base = i; if (sv.moves.length || over) save(); else start(L.n); menu(); }; $('bases').append(b); });
   $('later').textContent = sv.base === sv.now ? '' : `This level stays ${BASES[sv.now].name}. Restart it, or go on to the next, to change.`;
   $('tally').innerHTML = [[sv.coins.toLocaleString('en-US'), 'coins'], [sv.streak, 'win streak'], sv.lives < MAX ? [3 - sv.wins % 3, sv.wins % 3 === 2 ? 'win to a life' : 'wins to a life'] : [sv.done.length, 'finished']].map(([a, b]) => `<span><b>${a}</b>${b}</span>`).join('');
@@ -625,7 +626,7 @@ $('jump').onsubmit = e => {
 };
 $('mix').onclick = () => { if (sv.book) sv.book = ''; else sv.mix = !sv.mix; save(); menu(); };
 $('menu').onclick = menu; $('shut').onclick = $('x').onclick = () => $('opts').close();
-$('snd').onclick = () => { sv.snd = !sv.snd; save(); menu(); };
+$('snd').onclick = () => { sv.snd = !sv.snd; save(); menu(); }; $('endless').onclick = () => { sv.endless = !sv.endless; refresh(); save(); menu(); };
 for (const k in KIT) $('k-' + k).onclick = () => useItem(k); $('purse').onclick = () => { if (!over) shop(false); }; $('bshut').onclick = () => $('bag').close();
 const winnable = s => !!solve(s) || L.tool && s.hooks.length === L.hooks && !!solve(roomy(s));
 $('hint').onclick = () => {
