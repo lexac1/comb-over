@@ -226,27 +226,24 @@ const { ramp, back, smooth } = ART;
 let pops = [], offs = [], ripple = null, pour = 0, hopped = [], flips = [], leftOf = [];
 /* A bee sprite, one per wing position. */
 function sprite(c, pose) { const s = Math.max(.7, G.u / 12.6 * .8), x = c.getContext('2d'); c.width = c.height = 30 * s * G.dpr; c.w = 30 * s; x.scale(s * G.dpr, s * G.dpr); x.translate(15, 15); ART.bee(x, pose / (wings.length - 1), V.edge); }
-/* A flat picture frame round the board: band, a pale line inside it, cut corners. x, y, w, h are the opening. */
+/* A rounded picture frame round the board: a thick band with a solid lower edge and a pale line inside it. x, y, w, h are the opening. */
 function mount(c, x, y, w, h, F) {
-  const t = Math.max(1, F * .13), R = (d, col, wide) => { c.strokeStyle = col; c.lineWidth = wide; c.strokeRect(x - d, y - d, w + 2 * d, h + 2 * d); };
-  ART.box(c, x - F, y - F, w + 2 * F, h + 2 * F, F * .3, V.frame); R(F * .36, V.framelit, F * .2);
-  c.strokeStyle = V.frameline; c.lineWidth = t; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = x + a * w, Y = y + b * h; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + (a ? F : -F) * .95, Y + (b ? F : -F) * .95); c.stroke(); }
-  c.beginPath(); c.roundRect(x - F, y - F, w + 2 * F, h + 2 * F, F * .3); c.stroke();
-  c.fillStyle = V.board; c.fillRect(x, y, w, h); R(0, V.frameline, t);
+  const ro = (d, r, f, down = 0) => { c.beginPath(); c.roundRect(x - d, y - d + down, w + 2 * d, h + 2 * d, r); c.fillStyle = f; c.fill(); };
+  ro(F, F * 2.5, V.frameline, F * .42); ro(F, F * 2.5, V.frame); ro(F * .42, F * 1.9, V.framelit); ro(F * .14, F * 1.6, V.frameline); ro(0, F * 1.5, V.board);
 }
 /* The comb is drawn once, then patched cell by cell. bare: the same board with every cell empty. An emptied cell is the board's own colour, so nothing is left behind. */
 function layer(c0 = comb, all = false) {
   if (!all) dirty = false; c0.width = cv.width; c0.height = cv.height; const c = c0.getContext('2d'), { W, u, r, top, plate } = G; c.scale(G.dpr, G.dpr);
   mount(c, W / 2 - u * wide() / 2, top, u * wide(), plate, G.F);
   if (all) return;
-  CELLS.forEach((_, i) => { if (!gone[i]) { const p = spotPos(i); ART.cell(c, p.x, p.y, r * .92, L.k[i]); } });
+  CELLS.forEach((_, i) => { if (!gone[i]) { const p = spotPos(i); ART.cell(c, p.x, p.y, r, L.k[i]); } });
 
 }
 const bare = document.createElement('canvas');
 /* A cell leaves the comb: the last of its colour sends a ripple through the rest. */
 function wipe(i) {
   gone[i] = true; const c = comb.getContext('2d'), p = spotPos(i), k = L.k[i]; ART.hex(c, p.x, p.y + G.r * .03, G.r * 1.12, V.board);
-  for (const v of CELLS[i].in) if (!gone[v]) { const o = spotPos(v); ART.cell(c, o.x, o.y, G.r * .92, L.k[v]); } /* the wipe goes a little wide to leave no edge, so the neighbours are put back */
+  for (const v of CELLS[i].in) if (!gone[v]) { const o = spotPos(v); ART.cell(c, o.x, o.y, G.r, L.k[v]); } /* the wipe goes a little wide to leave no edge, so the neighbours are put back */
   if (pops.length < 30) pops.push({ i, t: last });
   if (!--leftOf[k] && !rush() && gone.includes(false)) { ripple = { i, t: last }; say(NAMES[KEYS[k]] + ' cleared', k); [659, 880, 1175].forEach((n, j) => setTimeout(() => tone(n, .05), j * 90)); }
 }
@@ -298,7 +295,7 @@ function finish(kind, heart, then) {
 /* Winning: the picture grows back from its middle and the bees fly a lap of honour round it. */
 function cheer(t) {
   const { W, u } = G, cx = W / 2, cy = G.top + G.plate / 2, reach = t / 1100 * NC * .75;
-  CELLS.forEach((c, i) => { const late = reach - Math.hypot(c.x - MX, (c.y - MY) * .866); if (late > 0 && L.k[i] >= 0) { const p = spotPos(i); ART.cell(g, p.x, p.y, G.r * .92 * back(late / 4, 2.4), L.k[i]); } });
+  CELLS.forEach((c, i) => { const late = reach - Math.hypot(c.x - MX, (c.y - MY) * .866); if (late > 0 && L.k[i] >= 0) { const p = spotPos(i); ART.cell(g, p.x, p.y, G.r * back(late / 4, 2.4), L.k[i]); } });
   const rx = u * (wide() / 2 - .3), ry = u * (tall() / 2 - .3), im = wings[Math.floor(t / 45) % wings.length], w = im.w * 1.35;
   for (let i = 0; i < 20; i++) {
     const a = t / 620 - i * .17 - 2.4, go = Math.min(1, Math.max(0, (t - i * 40) / 300)); if (!go) continue;
@@ -333,24 +330,24 @@ function draw(now) {
   const pt = pour ? now - pour : 1e9; if (pour && pt > 1500) pour = 0;
   if (pour) {
     g.drawImage(bare, 0, 0, W, H); g.save(); g.beginPath(); g.rect(0, 0, W, G.top + G.plate); g.clip();
-    CELLS.forEach((c, i) => { const v = (pt - 120 - (NR - c.y) * 30 - (i * 7919 % 13) * 14) / 280; if (v <= 0 || L.k[i] < 0) return; const b = v >= 1 ? 1 : v < .72 ? (v / .72) ** 2 : 1 - Math.sin((v - .72) / .28 * Math.PI) * .13, p = spotPos(i); ART.cell(g, p.x, p.y - (1 - b) * u * 11, r * .92, L.k[i]); }); g.restore();
+    CELLS.forEach((c, i) => { const v = (pt - 120 - (NR - c.y) * 30 - (i * 7919 % 13) * 14) / 280; if (v <= 0 || L.k[i] < 0) return; const b = v >= 1 ? 1 : v < .72 ? (v / .72) ** 2 : 1 - Math.sin((v - .72) / .28 * Math.PI) * .13, p = spotPos(i); ART.cell(g, p.x, p.y - (1 - b) * u * 11, r, L.k[i]); }); g.restore();
   } else g.drawImage(comb, 0, 0, W, H);
   /* counting: every cell of the chosen colour stays bright, the rest dims */
   if (look4.k >= 0 && now < look4.till) {
     dig();
-    CELLS.forEach((c, i) => { if (gone[i]) return; const p = spotPos(i); if (L.k[i] !== look4.k) ART.hex(g, p.x, p.y, r, V.board + 'c4'); else if (reached(i)) { ART.hex(g, p.x, p.y, r, '#fff'); ART.hex(g, p.x, p.y, r * .7, ART.face(L.k[i])); } });
+    CELLS.forEach((c, i) => { if (gone[i]) return; const p = spotPos(i); if (L.k[i] !== look4.k) ART.hex(g, p.x, p.y, r * 1.05, V.board + 'c4'); else if (reached(i)) { ART.hex(g, p.x, p.y, r, '#fff'); ART.hex(g, p.x, p.y, r * .7, ART.face(L.k[i])); } });
   }
   /* a colour is finished: a wave of light runs out from its last cell */
   if (ripple) {
     const w = (now - ripple.t) / 34, o = SPOTS[ripple.i]; if (w > 40 || calm) ripple = null;
-    else CELLS.forEach((c, i) => { if (gone[i]) return; const q = 1 - Math.abs(w - Math.hypot(c.x - o.x, (c.y - o.y) * .866) - 2) / 3.2; if (q > 0) { const p = spotPos(i); ART.hex(g, p.x, p.y, r, V.board); ART.cell(g, p.x, p.y - q * u * .5, r * (.92 + q * .22), L.k[i], q * .55); } });
+    else CELLS.forEach((c, i) => { if (gone[i]) return; const q = 1 - Math.abs(w - Math.hypot(c.x - o.x, (c.y - o.y) * .866) - 2) / 3.2; if (q > 0) { const p = spotPos(i); ART.hex(g, p.x, p.y, r, V.board); ART.cell(g, p.x, p.y - q * u * .5, r * (1 + q * .2), L.k[i], q * .55); } });
   }
   /* a cell just lifted out: it shrinks into the bee's arms, a ring opens, and its neighbours shiver */
   pops = pops.filter(p => now - p.t < 380 && !calm);
   for (const { i, t } of pops) {
     const q = (now - t) / 380, p = spotPos(i), k = L.k[i], w = Math.sin(q * 16) * (1 - q) * u * .13;
-    for (const v of CELLS[i].in) if (!gone[v]) { const o = spotPos(v), a = Math.atan2(o.y - p.y, o.x - p.x); ART.hex(g, o.x, o.y, r * .97, V.board); ART.cell(g, o.x + Math.cos(a) * w, o.y + Math.sin(a) * w, r * .92, L.k[v]); }
-    if (q < .4) ART.cell(g, p.x, p.y - Math.sin(q / .4 * Math.PI) * u * .35, r * (q < .14 ? .92 + q * 1.8 : 1.17 - (q - .14) * 3), k);
+    for (const v of CELLS[i].in) if (!gone[v]) { const o = spotPos(v), a = Math.atan2(o.y - p.y, o.x - p.x); ART.hex(g, o.x, o.y, r * .97, V.board); ART.cell(g, o.x + Math.cos(a) * w, o.y + Math.sin(a) * w, r, L.k[v]); }
+    if (q < .4) ART.cell(g, p.x, p.y - Math.sin(q / .4 * Math.PI) * u * .35, r * (q < .14 ? 1 + q * 1.6 : 1.22 - (q - .14) * 3), k);
     g.globalAlpha = 1 - q; ART.ring(g, p.x, p.y, r * (1 + q * 1.1), ART.pale(ART.face(k), .5), 1.7); g.globalAlpha = 1;
   }
   /* the beam and its hooks */
@@ -439,7 +436,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(50, now 
 /* Panels */
 /* A small copy of a picture on its plate. */
 const wide = () => NC + 1.6, tall = () => (NR - 1) * .866 + 3.28;
-function mini(c, k, F = 0) { const x = c.getContext('2d'), u = (c.width - 2 * F) / wide(); if (F) mount(x, F, F, u * wide(), u * tall(), F); else ART.box(x, 0, 0, c.width, u * tall(), c.width * .0735, V.board); CELLS.forEach((v, i) => { if (k[i] >= 0) ART.hex(x, c.width / 2 + (v.x - MX) * u, F + u * (tall() / 2 + (v.y - MY) * .866), u * .6, ART.face(k[i])); }); }
+function mini(c, k, F = 0) { const x = c.getContext('2d'), u = (c.width - 2 * F) / wide(); if (F) mount(x, F, F, u * wide(), u * tall(), F); else ART.box(x, 0, 0, c.width, u * tall(), c.width * .0735, V.board); CELLS.forEach((v, i) => { if (k[i] < 0) return; const X = c.width / 2 + (v.x - MX) * u, Y = F + u * (tall() / 2 + (v.y - MY) * .866); if (F) ART.cell(x, X, Y, u * .577, k[i]); else ART.hex(x, X, Y, u * .6, ART.face(k[i])); }); }
 function lost() {
   rest(); const free = replayed(), out = !free && !sv.lives;
   $('lp').textContent = sv.endless ? 'Unlimited lives are on, so it cost nothing.' : free ? 'This is a replay, so it cost no life.' : out ? `That was your last life. The next one arrives in ${wait()}, or win a finished picture again to earn one.` : `That cost a life. You have ${sv.lives} left.`;

@@ -7,7 +7,7 @@ const ART = (() => {
   /* Colours by number: face, lower edge, band, hole in the hive, writing. */
   let skin = [], soft = [];
   /* soft: the same colours faded toward the ground, for hives that are not next. */
-  const dye = (pal, light, ground) => { soft = (skin = KEYS.map(n => { const f = pal[n]; return { face: f, lip: dark(f, .36), rim: dark(f, .2), band: dark(f, .13), door: dark(f, .7), ink: light.includes(n) ? dark(f, .8) : '#ffffff' }; })).map(c => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, mix(v, ground, k === 'ink' ? .12 : .24)]))); };
+  const dye = (pal, light, ground) => { soft = (skin = KEYS.map(n => { const f = pal[n]; return { face: f, lip: dark(f, .36), rim: dark(f, .2), wall: dark(f, n === 'white' ? .2 : .27), lit: pale(f, n === 'black' ? .3 : .5), band: dark(f, .13), door: dark(f, .7), ink: light.includes(n) ? dark(f, .8) : '#ffffff' }; })).map(c => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, mix(v, ground, k === 'ink' ? .12 : .24)]))); };
   /* A hexagon with softened corners, kept as a path because the comb draws hundreds. */
   const kept = new Map();
   function hexPath(r) {
@@ -18,8 +18,15 @@ const ART = (() => {
   }
   function hex(g, x, y, r, f) { if (r <= 0) return; g.translate(x, y); g.fillStyle = f; g.fill(hexPath(r)); g.translate(-x, -y); }
   const ring = (g, x, y, r, c, w) => { g.translate(x, y); g.strokeStyle = c; g.lineWidth = w; g.stroke(hexPath(r)); g.translate(-x, -y); };
-  /* One cell of the picture. white: 0 to 1, how far it is lit up. */
-  function cell(g, x, y, r, k, white = 0) { const c = skin[k]; if (!white) hex(g, x, y + r * .13, r, c.rim); hex(g, x, y - r * .05, r, white ? pale(c.face, white) : c.face); }
+  /* One cell of the picture: a solid block. Its darker sides fill the whole place, so blocks stand wall to wall and no board shows between them; the top face sits a little high, with a light edge along its two upper sides. All flat colour.
+     r is the full place. white: 0 to 1, how far it is lit up. */
+  const SIDES = Array.from({ length: 6 }, (_, i) => [Math.cos(Math.PI / 3 * i + Math.PI / 6), Math.sin(Math.PI / 3 * i + Math.PI / 6)]);
+  function cell(g, x, y, r, k, white = 0) {
+    if (r <= 0) return; const c = skin[k], up = (f) => white ? pale(f, white) : f, R = r * 1.02;
+    g.beginPath(); for (const [a, b] of SIDES) g.lineTo(x + a * R, y + b * R); g.closePath(); g.fillStyle = up(c.wall); g.fill();
+    hex(g, x, y - r * .1, r * .87, up(c.face));
+    if (r > 2.5) { const q = r * .74, Y = y - r * .1; g.beginPath(); g.moveTo(x - q * .866, Y - q * .42); g.lineTo(x, Y - q * .92); g.lineTo(x + q * .866, Y - q * .42); g.lineWidth = r * .15; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = up(c.lit); g.stroke(); }
+  }
   const box = (g, x, y, w, h, r, f) => { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); g.fillStyle = f; g.fill(); };
   const oval = (g, x, y, a, b, f) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); g.fillStyle = f; g.fill(); };
   const FONT = 'Fredoka,ui-rounded,system-ui,sans-serif', word = (g, s, x, y, z, f) => { g.font = `700 ${z}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = f; g.fillText(s, x, y + z * .05); };
