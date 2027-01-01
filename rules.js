@@ -2,8 +2,6 @@
 /* How a level is set up. Levels go round in fives, from easy to hard. band: 0 easy (5 colours at most), 1 moderate (7 or 8), 2 hard (9 to 11). */
 const artOf = n => typeof DRAWN !== 'undefined' && DRAWN[(n - 1) % Math.max(200, DRAWN.length)] || null; /* a picture drawn by hand: { name, band, k: a letter per place, . where the board shows } */
 const bandOf = (n, base) => artOf(n) ? artOf(n).band : n === 1 ? 0 : [[0, 0, 1, 0, 1], [0, 1, 1, 2, 2], [1, 2, 2, 2, 2]][base][(n - 1) % 5];
-/* The last of each five can only be won with a power-up (each ten on Steady). */
-const toolAt = (n, base) => n % (base ? 5 : 10) === 0;
 const shades = (n, base) => { const b = bandOf(n, base), m = Math.min(11, 9 + (n > 30) + (n > 80) + (base === 2)); return b === 0 ? [4, 5] : b === 1 ? [7, 8] : artOf(n) ? [9, 11] : [m - 1, m]; };
 /* Cells across. They get a little smaller further on, and on hard levels. More than 33 can't be counted on a phone. */
 const sizeOf = (n, base) => artOf(n) ? Math.sqrt(artOf(n).k.length) : 27 + 2 * Math.min(2, (n - 1) / 40 | 0) + (bandOf(n, base) === 2 ? 2 : 0);
@@ -200,7 +198,7 @@ function act(s, m, log) {
 const replay = (L, moves, see) => { const s = fresh(L.k, L.hooks, L.cols); see?.(s); for (const m of moves) { act(s, m); see?.(s); } return s; };
 /* Mystery hives: q numbers them. Only the look of a waiting hive changes, never the layout, so a level is as winnable as before. None on easy levels, 3 to 5 on moderate ones, 5 to 7 on hard ones.
    Never one that starts at the front or is tied. The first is always in a row you can see. */
-const ROWS = 4;
+const ROWS = 3;
 function veil(L) {
   if (!L.band || L.cols.some(c => c.some(o => o.q))) return L;
   const R = mul(L.n * 31 + L.base), pool = L.cols.flatMap(c => c.flatMap((o, j) => j && !o.l ? [{ o, j }] : [])), want = L.band * 2 + 1 + L.base;
@@ -208,7 +206,7 @@ function veil(L) {
   return L;
 }
 /* Every hive has to go up, so a win always takes this many taps. Anything more was undone or was a power-up. */
-const parOf = L => tapsIn(L.cols) + (L.tool ? 1 : 0);
+const parOf = L => tapsIn(L.cols);
 /* The same board with one more hook. */
 const roomy = s => { const c = copy(s); c.hooks.push(null); return c; };
 
@@ -246,7 +244,7 @@ function odds(L, cap = 9000) {
 
 /* How hard each setting aims: how often the player who looks a tap ahead may win, and the most a careless one may. */
 const BASES = [{ name: 'Steady', ease: 1.3 }, { name: 'Tricky', ease: 1 }, { name: 'Wicked', ease: .6 }];
-const aimOf = (n, base) => { const b = [{ look: .5, luck: .3 }, { look: .17, luck: .07 }, { look: .05, luck: .02 }][bandOf(n, base)], w = [1, 1.3, .8, 1.1, .7, 1.4, .9, .6][n % 8] * BASES[base].ease; return n === 1 ? { look: 1, luck: .9, hooks: 5, ties: 0 } : { look: Math.min(.8, b.look * w), luck: b.luck * w, hooks: toolAt(n, base) ? 4 + (n / 5 & 1) : [4, 3, 5, 4, 3, 4, 5, 3][(n * 5 + base) % 8], ties: n === 2 ? 1 : 2 + n % 3 }; };
+const aimOf = (n, base) => { const b = [{ look: .5, luck: .3 }, { look: .17, luck: .07 }, { look: .05, luck: .02 }][bandOf(n, base)], w = [1, 1.3, .8, 1.1, .7, 1.4, .9, .6][n % 8] * BASES[base].ease; return n === 1 ? { look: 1, luck: .9, hooks: 5, ties: 0 } : { look: Math.min(.8, b.look * w), luck: b.luck * w, hooks: n % (base ? 5 : 10) === 0 ? 4 + (n / 5 & 1) : [4, 3, 5, 4, 3, 4, 5, 3][(n * 5 + base) % 8], ties: n === 2 ? 1 : 2 + n % 3 }; };
 
 /* Tied hives sit in different stacks, next door or further along, level or one row apart. */
 function sound(cols) {
@@ -300,9 +298,9 @@ function brew(n, base, budget, hooks, salt = 0) {
   return best && { cols: best.cols, ease: best.v[2], luck: best.v[1], blind: best.v[0], off: best.off, k, hooks: a.hooks };
 }
 
-/* Most layouts were worked out ahead of time and sit in deals.js, one line each: hooks, ease, then the four stacks. A letter for the hooks (B is 2) means it takes a power-up to win. Each hive is a colour digit, its number in base 36 and, if tied, a capital letter. */
-const pack = b => (b.tool ? String.fromCharCode(64 + b.hooks) : b.hooks) + Math.min(99, Math.round(b.ease * 100)).toString(36).padStart(2, '0') + b.cols.map(c => c.map(o => o.k.toString(36) + o.n.toString(36).padStart(2, '0') + (o.l ? String.fromCharCode(64 + o.l) : '')).join('')).join('.');
-const unpack = t => ({ hooks: +t[0] || t.charCodeAt(0) - 64, tool: t[0] > '9', ease: parseInt(t.slice(1, 3), 36) / 100, cols: t.slice(3).split('.').map(c => [...c.matchAll(/([0-9a-z])([0-9a-z]{2})([A-Z]?)/g)].map(m => ({ k: parseInt(m[1], 36), n: parseInt(m[2], 36), ...(m[3] && { l: m[3].charCodeAt(0) - 64 }) }))) });
+/* Most layouts were worked out ahead of time and sit in deals.js, one line each: hooks, ease, then the four stacks. Every one can be won without a power-up: tools/check.ts proves it. Each hive is a colour digit, its number in base 36 and, if tied, a capital letter. */
+const pack = b => b.hooks + Math.min(99, Math.round(b.ease * 100)).toString(36).padStart(2, '0') + b.cols.map(c => c.map(o => o.k.toString(36) + o.n.toString(36).padStart(2, '0') + (o.l ? String.fromCharCode(64 + o.l) : '')).join('')).join('.');
+const unpack = t => ({ hooks: +t[0], ease: parseInt(t.slice(1, 3), 36) / 100, cols: t.slice(3).split('.').map(c => [...c.matchAll(/([0-9a-z])([0-9a-z]{2})([A-Z]?)/g)].map(m => ({ k: parseInt(m[1], 36), n: parseInt(m[2], 36), ...(m[3] && { l: m[3].charCodeAt(0) - 64 }) }))) });
 /* Past the prepared levels a picture gets a short search, and if that finds nothing, any deal that a winning game was played on. */
 function rough(n, base) { const k = paint(n, base), a = aimOf(n, base), R = mul(n); for (;;) { const cols = deal(k, a, R); if (cols && cols.every(c => c.length)) return { cols, hooks: a.hooks, ease: .5, k }; } }
 const made = {};
@@ -312,7 +310,7 @@ function level(n, base = 1) {
   /* If this browser paints a cell differently, the numbers would not add up: deal afresh. */
   if (b && KEYS.some((_, c) => k.filter(v => v === c).length !== b.cols.flat().reduce((t, o) => t + (o.k === c ? o.n : 0), 0))) b = null;
   b ??= brew(n, base, 10) ?? rough(n, base);
-  const L = { n, base, k, hooks: b.hooks, tool: !!b.tool, cols: b.cols, ease: b.ease, band: bandOf(n, base), baked: !!line, name: picOf(n, base)[0], get order() { const s = fresh(k, b.hooks, b.cols), way = solve(b.tool ? roomy(s) : s); return way && b.tool ? [HOOK, ...way] : way; } };
+  const L = { n, base, k, hooks: b.hooks, cols: b.cols, ease: b.ease, band: bandOf(n, base), baked: !!line, name: picOf(n, base)[0], get order() { return solve(fresh(k, b.hooks, b.cols)); } };
   L.tag = ['Easy', 'Moderate', 'Hard'][L.band];
   Object.assign(made, { n, base, L }); return L;
 }

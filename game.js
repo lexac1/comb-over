@@ -43,7 +43,7 @@ function start(n, keep) {
   document.querySelectorAll('dialog[open]').forEach(x => x.close());
   $('taps').innerHTML = '';
   L.cols.forEach((_, i) => { const b = document.createElement('button'); b.id = 't' + i; b.onpointerdown = e => { if (e.button) return; e.preventDefault(); press(i); }; b.onclick = e => { if (!e.detail) press(i); }; $('taps').append(b); }); /* touch counts at once, so a sliding finger can't lose it; click is for keyboards */
-  say(n === 1 && !keep ? 'Tap a hive to send its bees out' : L.tool ? `${L.name}. Takes a power-up to win` : `${L.name}: ${L.tag}, ${L.hooks} hooks`);
+  say(n === 1 && !keep ? 'Tap a hive to send its bees out' : `${L.name}: ${L.tag}, ${L.hooks} hooks`);
   if (!sv.met && L.cols.flat().some(o => o.q)) { sv.met = true; say('Grey hives show their colour at the front'); }
   snap(); size(); if (other && !sv.moves.length && !calm) { layer(bare, true); pour = performance.now(); } save(); renew();
 }
@@ -79,7 +79,7 @@ function refresh() {
   rest(); S.cols.forEach((c, i) => { if (c[0]?.q && !known.has(c[0].q)) { flips[i] = c[0].q; setTimeout(() => tone(740, .05), 220); } }); see(S);
   $('undo').disabled = !sv.moves.length;
   const par = parOf(L), all = L.cols.flat().length, up = all - S.cols.flat().length;
-  $('ln').innerHTML = (L.tool ? pic('need') : '') + '<span class="w">Level </span>' + L.n; if ($('cs').textContent !== sv.coins.toLocaleString('en-US')) { if ($('cs').textContent) bump($('wallet').firstElementChild); $('cs').textContent = sv.coins.toLocaleString('en-US'); } $('mv').textContent = sv.used + '/' + par; $('bar').style.width = up ? `max(24px,${100 * up / all}%)` : 0; $('track').classList.toggle('over', sv.used > par); $('lv').setAttribute('aria-label', `Level ${L.n}, ${L.tag}. ${sv.used} moves, best possible ${par}`);
+  $('ln').innerHTML = '<span class="w">Level </span>' + L.n; if ($('cs').textContent !== sv.coins.toLocaleString('en-US')) { if ($('cs').textContent) bump($('wallet').firstElementChild); $('cs').textContent = sv.coins.toLocaleString('en-US'); } $('mv').textContent = sv.used + '/' + par; $('bar').style.width = up ? `max(24px,${100 * up / all}%)` : 0; $('track').classList.toggle('over', sv.used > par); $('lv').setAttribute('aria-label', `Level ${L.n}, ${L.tag}. ${sv.used} moves, best possible ${par}`);
   for (const k in KIT) { const b = $('k-' + k), n = have(k), c = b.querySelector('.count'), t = n ? '' + n : '+'; if (c.textContent !== t) { if (c.textContent) bump(c); c.textContent = t; } c.classList.toggle('more', !n); b.classList.toggle('none', !n && !(k === 'fast' && sv.fastOn)); b.setAttribute('aria-pressed', armed === k || k === 'fast' && sv.fastOn); b.setAttribute('aria-label', n ? `${KIT[k].name}: ${n} left` : `${KIT[k].name}: none left. Open the store`); }
   if ($('ls').textContent !== hearts()) { if ($('ls').textContent) bump($('lives').firstElementChild); $('ls').textContent = hearts(); } $('purse').setAttribute('aria-label', `${sv.endless ? 'Unlimited' : sv.lives} lives, ${sv.coins} coins. Open the store`);
   S.cols.forEach((c, i) => { const b = $('t' + i); b.disabled = !c.length; b.setAttribute('aria-label', c.length ? `Stack ${i + 1}: ${KEYS[c[0].k]} hive, ${c[0].n} cells` : `Stack ${i + 1}: empty`); });
@@ -142,7 +142,7 @@ function leave(h) { const j = hung.indexOf(h); hung[j] = null; offs.push({ j, k:
 const pic = n => { const [i, l] = n.split(' '); return `<svg class="i ${l || ''}" aria-hidden="true"><use href="#i-${i}"/></svg>`; };
 /* The store. When every hook is blocked the same panel offers a way out: use one you have, or buy it. */
 function shop(stuck) {
-  $('bt').textContent = stuck ? 'The hooks are blocked' : 'Store'; $('bp').textContent = stuck ? 'One of these could still save it.' + (sv.endless ? '' : ' Close this and it costs a life.') : L.tool && !sv.moves.some(m => kindOf(m)) ? 'This level takes a power-up to win.' : 'Every win pays coins. Harder levels pay more.';
+  $('bt').textContent = stuck ? 'The hooks are blocked' : 'Store'; $('bp').textContent = stuck ? 'One of these could still save it.' + (sv.endless ? '' : ' Close this and it costs a life.') : 'Every win pays coins. Harder levels pay more.';
   $('bc').textContent = sv.coins.toLocaleString('en-US'); $('bshut').textContent = stuck ? 'Give up' : 'Close'; $('kit').innerHTML = '';
   for (const k in KIT) {
     const v = KIT[k], n = have(k), use = stuck && n > 0; if (stuck && !useful(k)) continue;
@@ -453,15 +453,15 @@ function total(n) { const put = v => { $('pn').textContent = '+' + Math.round(v)
 /* The framed picture takes whatever height the stars, rewards and button leave. */
 function fit() { const s = document.querySelector('.sheet'), box = $('win').clientHeight * .955; if (!box) return; for (let w = 330; w >= 90; w -= 10) { s.style.setProperty('--fit', w + 'px'); const a = s.firstElementChild, b = s.lastElementChild; if (b.offsetTop + b.offsetHeight - a.offsetTop + 8 <= box) return; } }
 addEventListener('resize', () => { if ($('win').open) fit(); });
-/* Coins for a first win: by how hard the level is, more for one that took a power-up, and 5 a star. A replay pays a little, so nobody is ever stuck without any. */
-const PAY = [20, 30, 50], TOOL = 30, AGAIN = 5;
+/* Coins for a first win: by how hard the level is, and 5 a star. A replay pays a little, so nobody is ever stuck without any. */
+const PAY = [20, 30, 50], AGAIN = 5;
 function won() {
   check();
   if (S.left) return;
   /* Three stars for no wasted taps, two for up to four. A hint caps it at two. */
   const owed = new Set(TROPHY.due(sv)), before = sv.stars[L.n] || 0, again = replayed(), par = parOf(L), stars = Math.min(sv.help ? 2 : 3, sv.used <= par ? 3 : sv.used <= par + 4 ? 2 : 1), got = [], took = sv.used;
   if (!again) { sv.done.push(L.n); sv.streak++; sv.best = Math.max(sv.best || 0, sv.streak); } sv.wins++;
-  const gain = again ? AGAIN : PAY[L.band] + (L.tool ? TOOL : 0) + 5 * stars, bonus = !again && sv.streak % 10 === 0 ? 100 : 0;
+  const gain = again ? AGAIN : PAY[L.band] + 5 * stars, bonus = !again && sv.streak % 10 === 0 ? 100 : 0;
   sv.at_[L.n] = sv.now; sv.stars[L.n] = Math.max(stars, sv.stars[L.n] || 0); pay(gain + bonus);
   if (!again && stars === 3) { sv.fast++; got.push(['fast', 'Fast flight']); }
   if (bonus) { sv.items.clear++; got.push(['clear', 'Clear colour'], ['bonus', '100 coin bonus']); }
@@ -628,7 +628,7 @@ $('mix').onclick = () => { if (sv.book) sv.book = ''; else sv.mix = !sv.mix; sav
 $('menu').onclick = menu; $('shut').onclick = $('x').onclick = () => $('opts').close();
 $('snd').onclick = () => { sv.snd = !sv.snd; save(); menu(); }; $('endless').onclick = () => { sv.endless = !sv.endless; refresh(); save(); menu(); };
 for (const k in KIT) $('k-' + k).onclick = () => useItem(k); $('purse').onclick = () => { if (!over) shop(false); }; $('bshut').onclick = () => $('bag').close();
-const winnable = s => !!solve(s) || L.tool && s.hooks.length === L.hooks && !!solve(roomy(s));
+const winnable = s => !!solve(s);
 $('hint').onclick = () => {
   if (over) return;
   if (rush()) return say('Already won');
