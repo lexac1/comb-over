@@ -7,7 +7,7 @@ const shades = (n, base) => { const b = bandOf(n, base), m = Math.min(11, 9 + (n
 const sizeOf = (n, base) => artOf(n) ? Math.sqrt(artOf(n).k.length) : 27 + 2 * Math.min(2, (n - 1) / 40 | 0) + (bandOf(n, base) === 2 ? 2 : 0);
 
 const mul = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-/* The comb: a hexagon grid with rounded corners. RIM is the ring of empty places around it that bees travel along. grid(size) makes that size the current one.
+/* The comb: a full rectangle of hexagons. RIM is the ring of empty places around it that bees travel along. grid(size) makes that size the current one.
    N cells; SPOTS is the cells and then the rim. BY and RANK: cells nearest the hooks go first. RING: how many cells in from the edge. Z1, Z2: fingerprints. */
 let NC, NR, MX, MY, N, CELLS, AT, SPOTS, BY, RANK, RING, Z1, Z2; const GRIDS = {}, id = (c, r) => c + ',' + r;
 const around = (c, r) => { const o = r & 1; return [[1, 0], [-1, 0], [o ? 1 : 0, -1], [o ? 0 : -1, -1], [o ? 1 : 0, 1], [o ? 0 : -1, 1]].map(([a, b]) => [c + a, r + b]); };
@@ -17,10 +17,7 @@ function grid(size) {
 }
 function lay_(NC) {
   const NR = NC, MX = (NC - .5) / 2, MY = (NR - 1) / 2, CELLS = [], AT = {};
-  for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) {
-    const cut = [3, 2, 1][Math.min(r, NR - 1 - r)] || 0;
-    if (c >= cut && c < NC - cut) { AT[id(c, r)] = CELLS.length; CELLS.push(place(c, r)); }
-  }
+  for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) { AT[id(c, r)] = CELLS.length; CELLS.push(place(c, r)); }
   const SPOTS = [...CELLS], N = CELLS.length;
   for (const q of CELLS) for (const [c, r] of around(q.c, q.r)) if (!(id(c, r) in AT)) { AT[id(c, r)] = SPOTS.length; SPOTS.push(place(c, r)); }
   for (const q of SPOTS) q.nb = around(q.c, q.r).map(([c, r]) => AT[id(c, r)]).filter(v => v !== undefined);
@@ -263,8 +260,8 @@ function deal(k, a, R) {
   }
   return s.left ? null : cols;
 }
-/* The board gets better by small changes: swap two hives, move one, shift cells between two of a colour, tie or untie a pair. Each try is scored with its exact odds. */
-function brew(n, base, budget, hooks, salt = 0) {
+/* The board gets better by small changes: swap two hives, move one, shift cells between two of a colour, tie or untie a pair. Each try is scored with its exact odds. start: a layout to begin from instead of a fresh one. */
+function brew(n, base, budget, hooks, salt = 0, start) {
   const k = paint(n, base), a = { ...aimOf(n, base), ...(hooks && { hooks }) }, R = mul(n * 7919 + base * 104729 + (hooks || 0) * 13 + salt * 7 + 3), at = m => R() * m | 0, most_ = k.filter(v => v >= 0).length / 715;
   const rate = cols => {
     if (!sound(cols)) return null;
@@ -273,10 +270,11 @@ function brew(n, base, budget, hooks, salt = 0) {
     const d = far(v[2], a.look), miss = (a.look > .9 ? 3 : 1) * (d > 0 ? d : -.6 * d) + (a.look > .9 ? 0 : Math.max(0, far(v[1], a.luck)) + .8 * Math.max(0, far(v[0], a.luck)) + (v[2] < .002 ? 1 : 0) + (v[0] > .3 ? v[3] * .6 : 0)); /* a natural player must win now and then, or it is only guesswork */
     return { cols, v, off: miss + (4 - front) * .35 + twins * .06 + Math.abs(ties - a.ties) * .15, miss };
   };
-  let best = null, now = null, spent = 0, most = 3500;
+  let best = null, now = start ? { cols: start, off: 99 } : null, spent = 0, most = 3500;
   for (let t = 0; t < 4000 && spent < budget; t++) {
     let cols;
-    if (!now || spent < budget * .12) { cols = deal(k, a, R); if (!cols) continue; }
+    if (start && !t) cols = start;
+    else if (!now || !start && spent < budget * .12) { cols = deal(k, a, R); if (!cols) continue; }
     else {
       cols = now.cols.map(c => c.map(o => ({ ...o })));
       for (let c = 1 + at(2); c; c--) {
@@ -294,7 +292,7 @@ function brew(n, base, budget, hooks, salt = 0) {
     if (best.off < .45) break;
   }
   /* A busy picture keeps everything in reach, so many hooks can never be hard there: try one fewer. */
-  if (budget > 99 && (!best || best.off > .9) && a.hooks > 3 && a.look < .9) { const b = brew(n, base, budget, a.hooks - 1, salt); if (b && (!best || b.off < best.off)) return b; }
+  if (!start && budget > 99 && (!best || best.off > .9) && a.hooks > 3 && a.look < .9) { const b = brew(n, base, budget, a.hooks - 1, salt); if (b && (!best || b.off < best.off)) return b; }
   return best && { cols: best.cols, ease: best.v[2], luck: best.v[1], blind: best.v[0], off: best.off, k, hooks: a.hooks };
 }
 

@@ -44,11 +44,13 @@ const ART = (() => {
     else if (o.hide) word(g, '?', 0, 1, 34, c.line); else word(g, label, 0, 3, 23, c.ink);
     g.restore();
   }
-  /* A bee seen from above, facing right. pose: 0 to 1, wings forward to back. */
-  function bee(g, pose, edge) {
+  /* A bee seen from above, facing right, in its hive's colour. pose: 0 to 1, wings forward to back. */
+  const INKY = '#2b1226', deep = f => { const [r, g, b] = rgb(f); return r * .3 + g * .59 + b * .11 < 62; };
+  function bee(g, pose, edge, k) {
+    const f = skin[k].face, stripe = deep(f) ? pale(f, .6) : dark(f, .62);
     for (const z of [-1, 1]) { g.save(); g.translate(-1, z * 2); g.rotate(z * (.25 + pose * .6)); oval(g, -2.4, z * 6.2, 3.9, 6.6, '#ffffff'); if (edge) { g.strokeStyle = edge; g.lineWidth = .8; g.stroke(); } g.restore(); }
-    g.beginPath(); g.ellipse(-2, 0, 8, 5.4, 0, 0, TAU); g.fillStyle = '#ffc31f'; g.fill(); g.save(); g.clip(); box(g, -6.6, -6, 2.6, 12, 1, '#3a2016'); box(g, -1.9, -6, 2.6, 12, 1, '#3a2016'); g.restore();
-    oval(g, 6, 0, 3.7, 3.7, '#3a2016'); oval(g, 7.2, -1.5, .9, .9, '#fff'); oval(g, 7.2, 1.5, .9, .9, '#fff');
+    oval(g, -2, 0, 8.9, 6.3, INKY); g.beginPath(); g.ellipse(-2, 0, 8, 5.4, 0, 0, TAU); g.fillStyle = f; g.fill(); g.save(); g.clip(); box(g, -6.2, -6, 1.7, 12, .8, stripe); box(g, -1.9, -6, 1.7, 12, .8, stripe); g.restore();
+    oval(g, 6.2, 0, 3.7, 3.7, INKY); oval(g, 7.4, -1.5, 1, 1, '#fff'); oval(g, 7.4, 1.5, 1, 1, '#fff');
   }
   /* A leaf growing from x, y at angle a, and a blossom. Both have a dark edge, so they stay clear on any ground. */
   function leaf(g, x, y, l, a, f, edge, w) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .45, -l * .52, l, 0); g.quadraticCurveTo(l * .45, l * .52, 0, 0); g.closePath(); if (edge) { g.lineJoin = 'round'; g.lineWidth = w * 2; g.strokeStyle = edge; g.stroke(); } g.fillStyle = f; g.fill(); g.restore(); }

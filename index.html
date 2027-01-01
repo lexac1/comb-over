@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Comb Over</title>
-<meta name="build" content="235684ceddd6">
+<meta name="build" content="f6021fea70ab">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fff1cf">
 <meta name="description" content="A relaxing bee puzzle. No ads, nothing to buy.">
@@ -73,8 +73,16 @@ dialog p{margin:0 0 16px;text-wrap:pretty}
 .buy{display:flex;align-items:center;justify-content:center;gap:5px;min-width:78px;background:var(--go);color:#fff;box-shadow:0 4px 0 var(--golip);font-size:17px;font-weight:700;padding:6px 11px}.buy .i{width:21px;height:21px}.buy:disabled{background:var(--slot);color:var(--ink);box-shadow:0 4px 0 var(--slot);opacity:.75}
 #bal{display:inline-flex;align-items:center;gap:7px;font-size:24px;font-weight:700;margin:0 0 12px}#bal .i{width:30px;height:30px}
 #kit b{font-size:17px;font-weight:700;display:block}.disc{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;color:#fff}.disc .i{width:28px;height:28px}.num{font-size:19px;font-weight:700}
+/* One power-up on its own: its colour leads, and the tile sits over the edge of the moving picture. */
+#one{padding:16px 18px 14px}#opurse{display:flex;align-items:center;gap:7px;height:42px;margin:0 0 12px 4px;font-size:22px;font-weight:700}#opurse .i{width:28px;height:28px}
+#odemo{display:block;width:100%;aspect-ratio:300/176;border-radius:24px;background:var(--bg)}
+#oicon{width:78px;height:78px;margin:-36px auto 12px;position:relative;border-radius:25px;display:grid;place-items:center;background:var(--f);color:#fff;box-shadow:0 6px 0 var(--d),0 0 0 6px var(--card),0 6px 0 6px var(--card)}#oicon .i{width:46px;height:46px}
+#one h2{margin:0 0 4px}#op{font-size:17px;margin:0 0 14px}#on{font-size:15px;font-weight:600;color:var(--sub);margin:-4px 0 12px}#on:empty{display:none}
+#obuy{justify-content:space-between;padding:0 9px 0 24px}#obuy .cost{display:flex;align-items:center;gap:6px;height:42px;padding:0 15px 0 9px;border-radius:21px;background:#fff;color:#2e1405}#obuy .i{width:27px;height:27px}
+#obuy:disabled{opacity:1;background:var(--slot);color:var(--on);box-shadow:0 6px 0 var(--lip)}#oall{background:none;box-shadow:none;color:var(--sub);font-size:16px;font-weight:600;min-height:44px;margin-top:4px}
+@media(max-height:640px){#one{padding-block:10px 6px}#opurse{margin-bottom:4px}#odemo{width:72%;margin:auto}#oicon{width:58px;height:58px;margin:-27px auto 10px;border-radius:19px}#oicon .i{width:34px;height:34px}#one h2{font-size:25px}#op{margin-bottom:8px;font-size:16px}#oall{margin-top:0}}@media(max-height:520px){#odemo{width:50%}}
 /* Menu */
-#x{position:absolute;right:16px;top:16px;width:42px;min-height:42px;padding:0;border-radius:21px;display:grid;place-items:center}
+#x,#ox{position:absolute;right:16px;top:16px;width:42px;min-height:42px;padding:0;border-radius:21px;display:grid;place-items:center}
 #tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 6px}#tally span{background:var(--key);border-radius:18px;padding:11px 4px 9px;font-size:14px;line-height:1.25;color:var(--sub)}#tally b{display:block;font-size:22px;line-height:1.15;font-weight:700;color:var(--ink)}
 .lab{text-align:left;margin:22px 0 0;font-weight:700;font-size:17px}
 #jump{align-items:center}#num{font:inherit;font-weight:700;font-size:18px;color:var(--ink);background:var(--well);border:0;border-radius:16px;min-height:46px;width:92px;padding:0 10px;text-align:center;-webkit-user-select:auto;user-select:auto}#num:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
@@ -183,6 +191,7 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <dialog id="view"><canvas id="vpic" width="720" height="650"></canvas><h2 id="vt" tabindex="-1" autofocus></h2><div class="st"></div><button id="vplay" class="go">Play again</button><div class="row" style="margin-top:14px"><button id="vshut">Close</button></div></dialog>
 <dialog id="lose"><div class="big"><svg class="i"><use href="#i-heart"/></svg></div><h2 tabindex="-1" autofocus>The hooks are blocked</h2><p>The hives on them have nothing left within reach, and no other hive can leave.</p><p id="lp"></p><button id="lundo" class="go">Undo one move</button><div class="row" style="margin-top:16px"><button id="lagain">Restart</button><button id="lalbum">Trophies</button></div></dialog>
 <dialog id="bag"><h2 id="bt" tabindex="-1" autofocus></h2><div id="bal"><svg class="i"><use href="#i-coin"/></svg><span id="bc"></span></div><p id="bp"></p><div id="kit"></div><button id="bshut" class="go">Close</button></dialog>
+<dialog id="one"><button id="ox" aria-label="Close"><svg class="i l"><use href="#i-close"/></svg></button><div id="opurse"><svg class="i"><use href="#i-coin"/></svg><span id="ocoins"></span></div><canvas id="odemo" width="900" height="528" aria-hidden="true"></canvas><div id="oicon"></div><h2 id="ot" tabindex="-1" autofocus></h2><p id="op"></p><p id="on"></p><button id="obuy" class="go"></button><button id="oall">See all power-ups</button></dialog>
 <dialog id="opts"><button id="x" aria-label="Close the menu"><svg class="i l"><use href="#i-close"/></svg></button><h1 tabindex="-1" autofocus>Comb Over</h1>
 <div id="tally"></div><button id="trophies"></button>
 <div class="lab">Difficulty</div><div class="row" id="bases"></div>
@@ -196,12 +205,12 @@ dialog[open]:not(#win){animation:rise .36s cubic-bezier(.2,1.5,.4,1)}@keyframes 
 <div class="row"><button id="shut" class="go">Keep playing</button></div></dialog>
 <script src="pictures.js?v=d3ba594f"></script>
 <script src="invent.js?v=ee432ea7"></script>
-<script src="drawn.js?v=4e657d95"></script>
-<script src="deals.js?v=c5683fee"></script>
+<script src="drawn.js?v=296cece6"></script>
+<script src="deals.js?v=163c81c7"></script>
 <script src="moved.js?v=bf49d2eb"></script>
 <script src="books.js?v=3b883d02"></script>
-<script src="rules.js?v=d0e7cff4"></script>
+<script src="rules.js?v=e5beee5b"></script>
 <script src="trophies.js?v=85ad3b30"></script>
-<script src="art.js?v=1f97cf99"></script>
-<script src="game.js?v=90c52f7b"></script>
+<script src="art.js?v=3eb953f8"></script>
+<script src="game.js?v=1dc0f377"></script>
 </body></html>

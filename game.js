@@ -5,15 +5,15 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const NAMES = { gold: 'Yellow', red: 'Red', blue: 'Blue', green: 'Green', violet: 'Violet', white: 'White', navy: 'Navy', cyan: 'Bright blue', magenta: 'Hot pink', orange: 'Orange', black: 'Black', grey: 'Grey', crimson: 'Dark red', peach: 'Peach', lemon: 'Lemon', lime: 'Lime', forest: 'Dark green', mint: 'Mint', sky: 'Sky blue', lilac: 'Lilac', pink: 'Pink', silver: 'Silver' };
 const LOOKS = { honey: 'Cream', orchard: 'Peach', dusk: 'Sky' }, INK = '#3a2016', LEAF = '#12cf5a', LEAF2 = '#009a3a', STRAP = ['#ffffff', '#c6ff1a', '#00f0d0', 'tie', '#ffb7de'];
 /* PACE: picture widths a bee flies per second. */
-const MAX = 5, REST = 20 * 60e3, PACE = .38, FAST = 3.5, RUSH = 6, LAST = Math.max(200, DRAWN.length), KEY = 'comb-over-4', OLD = 'comb-over-3';
+const MAX = 5, REST = 20 * 60e3, PACE = .45, FAST = 3.5, RUSH = 6, LAST = Math.max(200, DRAWN.length), KEY = 'comb-over-4', OLD = 'comb-over-3';
 /* Saved as the picture number and the list of taps, so a reload rebuilds the same board. */
-const DEAL = 13; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
+const DEAL = 14; /* goes up whenever the same picture is dealt differently, so saved taps never land on other hives */
 const sv = { deal: DEAL, n: 1, moves: [], done: [], look: 'honey', snd: true, met: false, endless: true, lives: MAX, at: 0, fast: 1, fastOn: false, help: false, stuck: false, base: 1, now: 1, mix: false, used: 0, wins: 0, streak: 0, coins: 100, stars: {}, at_: {}, items: { swap: 1, hook: 1, clear: 1 } };
 /* endless: unlimited lives, on while the game is being play-tested. For a release set it to false here. met: has seen a mystery hive explained. used: taps on this level, undone ones too. wins: every third earns a life. stars: the best rating per level. at_: the difficulty each was won at, so the album shows the same picture. */
 /* base: the difficulty chosen in the menu. now: the one this picture was dealt with. mix: next pictures come in any order. */
 /* hung: the hive you see on each hook. seat: which of those hives each hook in the rules means. by: the hive whose bee is after a cell. */
 let L, S, G = {}, bees = [], hung = [], seat = [], gone = [], by = [], puffs = [], petals = [], clock = 0, last = 0, over = null, glow = -1, pulse = [0, 0], shake = [-1, 0], dirty = true, toned = 0, ac;
-const comb = document.createElement('canvas'), wings = [0, 1, 2].map(() => document.createElement('canvas'));
+const comb = document.createElement('canvas'), rimc = document.createElement('canvas'); let swarm = {};
 let V = {}; /* the look's colours, read from the page's styles */
 
 /* Lives are earned or waited for. */
@@ -80,7 +80,7 @@ function refresh() {
   $('undo').disabled = !sv.moves.length;
   const par = parOf(L), all = L.cols.flat().length, up = all - S.cols.flat().length;
   $('ln').innerHTML = '<span class="w">Level </span>' + L.n; if ($('cs').textContent !== sv.coins.toLocaleString('en-US')) { if ($('cs').textContent) bump($('wallet').firstElementChild); $('cs').textContent = sv.coins.toLocaleString('en-US'); } $('mv').textContent = sv.used + '/' + par; $('bar').style.width = up ? `max(24px,${100 * up / all}%)` : 0; $('track').classList.toggle('over', sv.used > par); $('lv').setAttribute('aria-label', `Level ${L.n}, ${L.tag}. ${sv.used} moves, best possible ${par}`);
-  for (const k in KIT) { const b = $('k-' + k), n = have(k), c = b.querySelector('.count'), t = n ? '' + n : '+'; if (c.textContent !== t) { if (c.textContent) bump(c); c.textContent = t; } c.classList.toggle('more', !n); b.classList.toggle('none', !n && !(k === 'fast' && sv.fastOn)); b.setAttribute('aria-pressed', armed === k || k === 'fast' && sv.fastOn); b.setAttribute('aria-label', n ? `${KIT[k].name}: ${n} left` : `${KIT[k].name}: none left. Open the store`); }
+  for (const k in KIT) { const b = $('k-' + k), n = have(k), c = b.querySelector('.count'), t = n ? '' + n : '+'; if (c.textContent !== t) { if (c.textContent) bump(c); c.textContent = t; } c.classList.toggle('more', !n); b.classList.toggle('none', !n && !(k === 'fast' && sv.fastOn)); b.setAttribute('aria-pressed', armed === k || k === 'fast' && sv.fastOn); b.setAttribute('aria-label', n ? `${KIT[k].name}: ${n} left` : `${KIT[k].name}: none left. Buy one`); }
   if ($('ls').textContent !== hearts()) { if ($('ls').textContent) bump($('lives').firstElementChild); $('ls').textContent = hearts(); } $('purse').setAttribute('aria-label', `${sv.endless ? 'Unlimited' : sv.lives} lives, ${sv.coins} coins. Open the store`);
   S.cols.forEach((c, i) => { const b = $('t' + i); b.disabled = !c.length; b.setAttribute('aria-label', c.length ? `Stack ${i + 1}: ${KEYS[c[0].k]} hive, ${c[0].n} cells` : `Stack ${i + 1}: empty`); });
 }
@@ -115,18 +115,22 @@ const have = k => k === 'fast' ? sv.fast : sv.items[k], give = (k, n = 1) => { i
 function pay(n) { sv.coins = Math.max(0, sv.coins + n); }
 /* Could this one help right now? */
 const useful = k => k === 'hook' ? S.hooks.length < 6 : k === 'clear' ? S.left > 0 : k === 'swap' ? free(S) > 0 && traded(S.cols) !== S.cols : false;
+/* Why this one would do nothing right now, or ''. */
+const blocked = k => k === 'hook' && S.hooks.length > 5 ? 'Six hooks is the most' : k === 'swap' && traded(S.cols) === S.cols ? S.cols.some(c => c.length > 1) ? 'The vines are in the way. Try after the next hive' : 'No stack has a second hive' : '';
+/* The one place coins turn into a power-up. */
+function buy(k) { if (sv.coins < KIT[k].price) return false; pay(-KIT[k].price); give(k); [784, 1046].forEach((f, i) => setTimeout(() => tone(f, .06), i * 80)); refresh(); save(); return true; }
 function useItem(kind) {
-  $('bag').close(); if (over || rush()) return; pour = 0;
+  $('bag').close(); $('one').close(); if (over || rush()) return; pour = 0;
   if (armed) { const was = armed; armed = ''; refresh(); if (was === kind) return say('Put away'); }
   if (kind === 'fast' && sv.fastOn) return say('Bees are already flying fast');
-  if (!have(kind)) return shop(false);
+  if (!have(kind)) return offer(kind);
+  if (blocked(kind)) return say(blocked(kind));
   if (kind === 'fast') { sv.fast--; sv.fastOn = true; refresh(); save(); return say('Fast flight on for this level'); }
   if (kind === 'clear') { armed = 'clear'; refresh(); return say('Tap the colour to clear: a cell or a hive'); }
   if (kind === 'swap') {
-    const was = S.cols; if (traded(was) === was) return say(was.some(c => c.length > 1) ? 'The vines are in the way. Try after the next hive' : 'No stack has a second hive');
+    const was = S.cols;
     spendItem('swap', ROW); S.cols.forEach((c, i) => { if (c !== was[i]) hopped[i] = last; }); tone(520, .07); setTimeout(() => tone(660, .06), 90); return say('Front row swapped');
   }
-  if (S.hooks.length > 5) return say('Six hooks is the most');
   spendItem('hook', HOOK); hung.push(null); seat.push(null); relay(); tone(660, .07); say('One more hook for this level');
 }
 /* One colour goes at once. Bees already out for it still finish their trips. */
@@ -149,10 +153,58 @@ function shop(stuck) {
     const row = document.createElement('div'), b = document.createElement('button'); row.className = 'item';
     row.innerHTML = `<span class="disc" style="background:${v.f}">${pic(v.icon)}</span><span><b>${v.name}</b>${v.what}. You have ${n}.</span>`;
     b.className = 'buy'; b.innerHTML = use ? 'Use' : pic('coin') + v.price; b.disabled = !use && sv.coins < v.price; b.setAttribute('aria-label', use ? 'Use ' + v.name : `Buy ${v.name} for ${v.price} coins`);
-    b.onclick = () => { if (use) return useItem(k); if (sv.coins < v.price) return; pay(-v.price); give(k); [784, 1046].forEach((f, i) => setTimeout(() => tone(f, .06), i * 80)); refresh(); save(); shop(stuck); };
+    b.onclick = () => { if (use) return useItem(k); if (buy(k)) shop(stuck); };
     row.append(b); $('kit').append(row);
   }
   if (!$('bag').open) $('bag').showModal();
+}
+/* One power-up on its own, when you tap a key you have none left of: what it does, shown moving, and one button to buy it and use it. */
+function offer(k) {
+  const v = KIT[k], short = v.price - sv.coins, no = blocked(k), b = $('obuy'), d = $('one'); d.style.setProperty('--f', v.f); d.style.setProperty('--d', ART.dark(v.f, .36));
+  $('ocoins').textContent = sv.coins.toLocaleString('en-US'); $('oicon').innerHTML = pic(v.icon); $('ot').textContent = v.name; $('op').textContent = v.what + '.';
+  $('on').textContent = short > 0 ? `You need ${short} more coin${short > 1 ? 's' : ''}. Every win pays some.` : no ? no + '.' : '';
+  b.disabled = short > 0; b.innerHTML = `<span>${short > 0 ? 'Costs' : no ? 'Buy for later' : 'Buy and use'}</span><span class="cost">${pic('coin')}${v.price}</span>`; b.setAttribute('aria-label', short > 0 ? `${v.name} costs ${v.price} coins` : `${no ? 'Buy for later' : 'Buy and use'}: ${v.name}, ${v.price} coins`);
+  b.onclick = () => { const later = blocked(k); if (!buy(k)) return; if (!later) return useItem(k); d.close(); say(v.name + ' saved for later'); };
+  if (!d.open) d.showModal(); demo(k);
+}
+/* The moving picture on that screen, made from the game's own pieces on a 300 by 150 stage, with space below it for the tile. t: ms since it began. */
+const SHOW = {
+  hook(x, t) {
+    const p = t % 3600, go = ART.smooth(ART.ramp(p, 600, 950)) - ART.smooth(ART.ramp(p, 3350, 3600)), at = i => 150 + (i - 1 - go * .5) * (72 - go * 8), w = 216 + go * 48;
+    ART.box(x, 150 - w / 2, 27, w, 12, 6, V.boardlip); ART.box(x, 150 - w / 2, 22, w, 12, 6, V.board);
+    for (let i = 0; i < 4; i++) {
+      const z = i < 3 ? 1 : ART.back(ART.ramp(p, 750, 1100)) * (p > 3350 ? 1 - ART.ramp(p, 3350, 3500) : 1); if (z <= 0) continue;
+      const X = at(i), q = ART.smooth(ART.ramp(p, 1350, 1850)); x.lineCap = 'round'; x.lineWidth = 5; x.strokeStyle = i < 3 ? V.boardlip : KIT.hook.f; x.beginPath(); x.moveTo(X, 34); x.lineTo(X, 34 + 20 * z); x.stroke();
+      if (i < 3) ART.hive(x, X, 82, 1, KEYS.indexOf(['red', 'blue', 'gold'][i]), [12, 30, 8][i]); else { ART.box(x, X - 25 * z, 82 - 22 * z, 50 * z, 46 * z, 19 * z, V.slot); if (q) ART.hive(x, X, 190 - 108 * q - Math.sin(q * Math.PI) * 14, z, KEYS.indexOf('green'), 24, { squash: q < 1 ? 0 : .2 * Math.max(0, 1 - (p - 1850) / 220) }); }
+    }
+  },
+  clear(x, t) {
+    const p = t % 3600, MAP = ['rrgbbb', 'rggrbb', 'ggrrgb', 'grrggr', 'rrgrrr'], r = 14;
+    MAP.forEach((row, j) => [...row].forEach((c, i) => {
+      const X = 34 + i * r * 1.732 + (j % 2) * r * .866, Y = 30 + j * r * 1.5, off = 800 + (i + j) * 55, out = c === 'r' ? ART.ramp(p, off, off + 260) : 0, home = ART.back(ART.ramp(p, 3150 + (i + j) * 25, 3350 + (i + j) * 25)), z = p > 3150 && c === 'r' ? home : out < .4 ? 1 + out * .5 : Math.max(0, 1.2 - (out - .4) * 2);
+      if (z > 0) ART.cell(x, X, Y, r * z, KEYS.indexOf({ r: 'red', g: 'gold', b: 'blue' }[c]), out && p < 3150 ? .4 : 0);
+    }));
+    [['blue', 14], ['red', 21], ['gold', 9], ['red', 16]].forEach(([k, n], i) => { const red = k === 'red', z = !red ? 1 : p > 3150 ? ART.back(ART.ramp(p, 3200, 3450)) : 1 - ART.smooth(ART.ramp(p, 1150 + i * 60, 1400 + i * 60)); if (z > 0) ART.hive(x, 215 + (i % 2) * 52, 45 + (i >> 1) * 62, .84 * z, KEYS.indexOf(k), n); });
+  },
+  swap(x, t) {
+    const p = t % 3200, one = ART.ramp(p, 700, 1250), two = ART.ramp(p, 2300, 2850), q = ART.smooth(one) - ART.smooth(two), lift = Math.sin((one < 1 ? one : two) * Math.PI);
+    [[['red', 12], ['blue', 30], ['gold', 8]], [['green', 24], ['violet', 17], ['orange', 40]]].forEach((row, j) => row.forEach(([k, n], i) => {
+      const f = j ? 1 - q : q; ART.hive(x, 78 + i * 72 + (j ? 1 : -1) * lift * 17, 42 + f * 67, .98, KEYS.indexOf(k), n, { wait: f > .5, turn: (j ? 1 : -1) * lift * .12 });
+    }));
+  },
+  fast(x, t) {
+    for (const [y, v, k] of [[45, 1, 'blue'], [108, FAST, 'red']]) {
+      const K = KEYS.indexOf(k), q = t * v / 1500 % 2, home = q > 1, e = home ? 2 - q : q, X = 66 + e * 160; ART.hive(x, 36, y, .8, K, '');
+      for (let i = 0; i < 3; i++) if (!(i === 0 && home)) ART.cell(x, 246 + i * 19, y, 11, K);
+      if (v > 1) for (const [d, l] of [[-6, 20], [1, 30], [8, 20]]) { const s = home ? 1 : -1, a = X + s * 19, z = Math.max(58, Math.min(236, a + s * l)); x.lineCap = 'round'; x.lineWidth = 3; x.strokeStyle = KIT.fast.f; if (s * (z - a) > 2) { x.beginPath(); x.moveTo(a, y + d); x.lineTo(z, y + d); x.stroke(); } }
+      if (home) ART.cell(x, X, y + 9, 8, K); x.save(); x.translate(X, y - 1); x.scale(home ? -1.75 : 1.75, 1.75); ART.bee(x, calm ? .4 : .5 + .5 * Math.sin(t / 16), V.edge, K); x.restore();
+    }
+  }
+};
+const STILL = { hook: 2500, clear: 1100, swap: 950, fast: 900 };
+function demo(k) {
+  const c = $('odemo'), x = c.getContext('2d'), t0 = performance.now(), mine = demo.n = (demo.n || 0) + 1, z = c.width / 300;
+  const go = now => { if (!$('one').open || demo.n !== mine) return; x.setTransform(z, 0, 0, z, 0, 0); x.clearRect(0, 0, 300, 180); SHOW[k](x, calm ? STILL[k] : Math.max(0, now - t0)); if (!calm) requestAnimationFrame(go); }; go(t0);
 }
 
 /* iPhones only start sound when a finger lifts. */
@@ -191,7 +243,7 @@ function size() {
   const over_ = plate + 2 * F + 6, s = Math.min(pw / 390, Math.max(.5, (H - over_) / need)), spare = Math.max(0, H - over_ - need * s), top = 3 + F + spare * .15, bar = top + plate + F + 3 + 5 * s + spare * .15, hy = bar + 49 * s, tray = hy + 36 * s + spare * .15;
   G = { W, H, pw, u, s, dpr, F, top, plate, bar, hy, tray, row: Math.min(72 * s, (H - tray - 86 * s) / (ROWS - 1)), px: W / 2 - u * MX, py: top + plate / 2 - MY * u * .866, sy: tray + 36 * s, cw: Math.min(pw * .215, 106 * s), r: u * .577, V: pw * PACE / 1000 * NC / 27 }; /* smaller cells mean more of them, so bees fly faster and closer together: a level takes about as long at any size */
   L.cols.forEach((_, i) => { const p = stackPos(i); Object.assign($('t' + i).style, { left: p.x - G.cw / 2 + 'px', top: G.sy - 34 * s + 'px', width: G.cw + 'px', height: 68 * s + G.row * (ROWS - 1) + 'px' }); });
-  wings.forEach(sprite); dirty = true;
+  swarm = {}; dirty = true;
 }
 const spotPos = i => ({ x: G.px + SPOTS[i].x * G.u, y: G.py + SPOTS[i].y * G.u * .866 });
 const hookGap = () => Math.min(G.pw * .215, G.pw * .9 / Math.max(1, hung.length)), hookSize = () => Math.min(G.s, hookGap() / 60);
@@ -224,20 +276,23 @@ function along(t, d) {
 /* Drawing. Everything that only decorates is timed by `last`, the moment of the frame, so it never holds up the game. */
 const { ramp, back, smooth } = ART;
 let pops = [], offs = [], ripple = null, pour = 0, hopped = [], flips = [], leftOf = [];
-/* A bee sprite, one per wing position. */
-function sprite(c, pose) { const s = Math.max(.7, G.u / 12.6 * .8), x = c.getContext('2d'); c.width = c.height = 30 * s * G.dpr; c.w = 30 * s; x.scale(s * G.dpr, s * G.dpr); x.translate(15, 15); ART.bee(x, pose / (wings.length - 1), V.edge); }
-/* A rounded picture frame round the board: a thick band with a solid lower edge and a pale line inside it. x, y, w, h are the opening. */
-function mount(c, x, y, w, h, F) {
-  const ro = (d, r, f, down = 0) => { c.beginPath(); c.roundRect(x - d, y - d + down, w + 2 * d, h + 2 * d, r); c.fillStyle = f; c.fill(); };
-  ro(F, F * 2.5, V.frameline, F * .42); ro(F, F * 2.5, V.frame); ro(F * .42, F * 1.9, V.framelit); ro(F * .14, F * 1.6, V.frameline); ro(0, F * 1.5, V.board);
+/* Bees in one hive's colour, one sprite per wing position, drawn the first time they are wanted. */
+const POSES = 3, beesOf = k => swarm[k] ??= Array.from({ length: POSES }, (_, pose) => { const s = Math.max(.92, G.u / 12.6), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 30 * s * G.dpr; c.w = 30 * s; x.scale(s * G.dpr, s * G.dpr); x.translate(15, 15); ART.bee(x, pose / (POSES - 1), V.edge, k); return c; });
+/* The picture sits behind a rounded frame: first the board, then the cells, then the frame over their outer halves, so the edge is a straight line. x, y, w, h are the opening. */
+const hole = (c, x, y, w, h, F) => c.roundRect(x, y, w, h, F);
+function plate(c, x, y, w, h, F) { c.beginPath(); hole(c, x - 1, y - 1, w + 2, h + 2, F); c.fillStyle = V.board; c.fill(); }
+/* A thick band with a solid lower edge and a pale line inside it. */
+function rim(c, x, y, w, h, F) {
+  const ro = (d, r, f, down = 0) => { c.beginPath(); c.roundRect(x - d, y - d + down, w + 2 * d, h + 2 * d, r); hole(c, x, y, w, h, F); c.fillStyle = f; c.fill('evenodd'); };
+  ro(F, F * 2.5, V.frameline, F * .42); ro(F, F * 2.5, V.frame); ro(F * .42, F * 1.5, V.framelit); ro(F * .14, F * 1.14, V.frameline);
 }
 /* The comb is drawn once, then patched cell by cell. bare: the same board with every cell empty. An emptied cell is the board's own colour, so nothing is left behind. */
 function layer(c0 = comb, all = false) {
-  if (!all) dirty = false; c0.width = cv.width; c0.height = cv.height; const c = c0.getContext('2d'), { W, u, r, top, plate } = G; c.scale(G.dpr, G.dpr);
-  mount(c, W / 2 - u * wide() / 2, top, u * wide(), plate, G.F);
+  if (!all) dirty = false; c0.width = cv.width; c0.height = cv.height; const c = c0.getContext('2d'), { W, u, r, top } = G; c.scale(G.dpr, G.dpr);
+  const at = [W / 2 - u * wide() / 2, top, u * wide(), G.plate, G.F]; plate(c, ...at);
   if (all) return;
   CELLS.forEach((_, i) => { if (!gone[i]) { const p = spotPos(i); ART.cell(c, p.x, p.y, r, L.k[i]); } });
-
+  rimc.width = cv.width; rimc.height = cv.height; const e = rimc.getContext('2d'); e.scale(G.dpr, G.dpr); rim(e, ...at);
 }
 const bare = document.createElement('canvas');
 /* A cell leaves the comb: the last of its colour sends a ripple through the rest. */
@@ -250,7 +305,7 @@ function wipe(i) {
 
 function step(now, dt) {
   clock += dt;
-  const gap = Math.max(18, G.pw / 20) * 27 / NC / G.V;
+  const gap = Math.max(21, G.pw / 17) * 27 / NC / G.V;
   hung.forEach((h, j) => {
     if (!h) return;
     if (!h.in) { h.fly += dt / 430; if (h.fly >= 1) { h.in = true; h.ready = clock; h.land = now; tone(220, .05); } return; }
@@ -274,7 +329,7 @@ function step(now, dt) {
   if (!S.left) finish('win', false, won);
   else if (!legal(S).length) {
     /* Stuck, but a power-up might still save it: offer once before a life goes. */
-    if (armed || $('bag').open) return;
+    if (armed || $('bag').open || $('one').open) return;
     if (offered !== sv.moves.length && !sv.stuck && Object.keys(KIT).some(k => useful(k) && (have(k) || sv.coins >= KIT[k].price))) { offered = sv.moves.length; return shop(true); }
     const fresh = !sv.stuck && !replayed();
     if (!sv.stuck) { sv.stuck = sv.help = true; if (fresh) spend(); save(); refresh(); }
@@ -285,7 +340,7 @@ function step(now, dt) {
 /* The two endings play on the board first, then the panel opens. heart: a life was just lost. */
 const LONG = { win: 2300, lose: 1900 };
 function finish(kind, heart, then) {
-  const e = over = { kind, heart, at: performance.now(), done: false }; document.body.dataset.end = kind;
+  const e = over = { kind, heart, at: performance.now(), done: false }; document.body.dataset.end = kind; $('one').close(); $('bag').close();
   if (kind === 'win') {
     [523, 659, 784, 1046, 784, 1046, 1318].forEach((n, i) => setTimeout(() => tone(n, .07), i * 130));
     petals = Array.from({ length: 34 }, (_, i) => ({ x: Math.random(), wait: 300 + Math.random() * 2600, r: 6 + Math.random() * 7, sway: Math.random() * 7, c: ['#ff33a6', '#ffffff', '#a23bff', '#f5141d'][i % 4] }));
@@ -296,9 +351,10 @@ function finish(kind, heart, then) {
 function cheer(t) {
   const { W, u } = G, cx = W / 2, cy = G.top + G.plate / 2, reach = t / 1100 * NC * .75;
   CELLS.forEach((c, i) => { const late = reach - Math.hypot(c.x - MX, (c.y - MY) * .866); if (late > 0 && L.k[i] >= 0) { const p = spotPos(i); ART.cell(g, p.x, p.y, G.r * back(late / 4, 2.4), L.k[i]); } });
-  const rx = u * (wide() / 2 - .3), ry = u * (tall() / 2 - .3), im = wings[Math.floor(t / 45) % wings.length], w = im.w * 1.35;
+  g.drawImage(rimc, 0, 0, W, G.H);
+  const rx = u * wide() / 2 + G.F * .4, ry = u * tall() / 2 + G.F * .4, all = L.hues ??= [...new Set(L.k)];
   for (let i = 0; i < 20; i++) {
-    const a = t / 620 - i * .17 - 2.4, go = Math.min(1, Math.max(0, (t - i * 40) / 300)); if (!go) continue;
+    const im = beesOf(all[i % all.length])[Math.floor(t / 45) % POSES], w = im.w * 1.12, a = t / 620 - i * .17 - 2.4, go = Math.min(1, Math.max(0, (t - i * 40) / 300)); if (!go) continue;
     /* a rounded square lap, so the line hugs the frame */
     const at = q => { const c = Math.cos(q), s = Math.sin(q), m = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** -.2; return [cx + rx * c * m, cy + ry * s * m]; }, [x, y] = at(a), [x2, y2] = at(a + .02);
     g.save(); g.globalAlpha = go; g.translate(x, y); g.rotate(Math.atan2(y2 - y, x2 - x)); g.drawImage(im, -w / 2, -w / 2, w, w); g.restore();
@@ -350,6 +406,7 @@ function draw(now) {
     if (q < .4) ART.cell(g, p.x, p.y - Math.sin(q / .4 * Math.PI) * u * .35, r * (q < .14 ? 1 + q * 1.6 : 1.22 - (q - .14) * 3), k);
     g.globalAlpha = 1 - q; ART.ring(g, p.x, p.y, r * (1 + q * 1.1), ART.pale(ART.face(k), .5), 1.7); g.globalAlpha = 1;
   }
+  g.drawImage(rimc, 0, 0, W, H);
   /* the beam and its hooks */
   const sad = over?.kind === 'lose' && !calm ? now - over.at : 1e9, wob = sad < 900 ? Math.sin(sad / 38) * 7 * (1 - sad / 900) : 0, bw = Math.min(G.pw * .9, Math.max(G.pw * .7, hookGap() * hung.length + 20)), hs = hookSize();
   ART.box(g, W / 2 - bw / 2, G.bar + 5 * s, bw, 12 * s, 6 * s, V.boardlip); ART.box(g, W / 2 - bw / 2, G.bar, bw, 12 * s, 6 * s, V.board);
@@ -391,7 +448,7 @@ function draw(now) {
   for (const { f, p: [x, y, far] } of tails) { const n = waits[far] = (waits[far] || 0) + 1; ART.blossom(g, x, y, 10 * s, f, INK, 1.8 * s); ART.blossom(g, far + (n % 2 ? 1 : -1) * (21 + 17 * (n - 1 >> 1)) * s, rowPos(ROWS - 1) + 39 * s, 7 * s, f, INK, 1.5 * s); }
   /* bees: outbound keeps one side of the trail, homebound the other */
   for (const b of bees) {
-    const im = wings[calm ? 0 : Math.floor(now / 45 + b.cell) % wings.length], w = im.w, p = along(b.way, b.d), side = u * .42, turn = p.a + (b.home ? Math.PI : 0);
+    const im = beesOf(b.k)[calm ? 0 : Math.floor(now / 45 + b.cell) % POSES], w = im.w, p = along(b.way, b.d), side = u * .42, turn = p.a + (b.home ? Math.PI : 0);
     g.save(); g.translate(p.x - Math.sin(turn) * side, p.y + Math.cos(turn) * side); g.rotate(turn);
     if (b.home) { ART.hex(g, w * .39, 0, u * .5, ART.lip(b.k)); ART.hex(g, w * .39, -u * .06, u * .45, ART.face(b.k)); }
     g.drawImage(im, -w / 2, -w / 2, w, w); g.restore();
@@ -435,8 +492,11 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(50, now 
 
 /* Panels */
 /* A small copy of a picture on its plate. */
-const wide = () => NC + 1.6, tall = () => (NR - 1) * .866 + 3.28;
-function mini(c, k, F = 0) { const x = c.getContext('2d'), u = (c.width - 2 * F) / wide(); if (F) mount(x, F, F, u * wide(), u * tall(), F); else ART.box(x, 0, 0, c.width, u * tall(), c.width * .0735, V.board); CELLS.forEach((v, i) => { if (k[i] < 0) return; const X = c.width / 2 + (v.x - MX) * u, Y = F + u * (tall() / 2 + (v.y - MY) * .866); if (F) ART.cell(x, X, Y, u * .577, k[i]); else ART.hex(x, X, Y, u * .6, ART.face(k[i])); }); }
+const wide = () => NC - .5, tall = () => (NR - 1) * .866 + .5;
+function mini(c, k, F = 0, hue = v => ART.face(v)) {
+  const x = c.getContext('2d'), u = (c.width - 2 * F) / wide(), at = [F, F, u * wide(), u * tall(), F || c.width * .05]; x.save(); x.beginPath(); hole(x, ...at); x.clip(); x.fillStyle = V.board; x.fillRect(0, 0, c.width, c.height);
+  CELLS.forEach((v, i) => { const X = c.width / 2 + (v.x - MX) * u, Y = F + u * (tall() / 2 + (v.y - MY) * .866), f = hue(k[i]); if (F) ART.cell(x, X, Y, u * .577, k[i]); else if (f) ART.hex(x, X, Y, u * .6, f); }); x.restore(); if (F) rim(x, ...at);
+}
 function lost() {
   rest(); const free = replayed(), out = !free && !sv.lives;
   $('lp').textContent = sv.endless ? 'Unlimited lives are on, so it cost nothing.' : free ? 'This is a replay, so it cost no life.' : out ? `That was your last life. The next one arrives in ${wait()}, or win a finished picture again to earn one.` : `That cost a life. You have ${sv.lives} left.`;
@@ -486,8 +546,8 @@ function cup(kind, mark = '', ring = '#ff7f00', won) {
 function medal(c, n, on = true) { const f = on ? '#ffd400' : 'var(--slot)', d = on ? '#c98200' : 'var(--slot)', r = on ? c : 'var(--slot)', h = y => `M32 ${19 + y}l18 10.400v20.800L32 ${60.6 + y} 14 ${50.2 + y}V${29.4 + y}z`; return `<svg class="cup" viewBox="8 1 48 66" aria-hidden="true"><path d="M20 3h24v24l-12 8-12-8z" fill="${r}"/><path d="${h(4)}" fill="${d}"/><path d="${h(0)}" fill="${f}"/><path d="M32 25.500l12.500 7.200v14.400L32 54.300l-12.500-7.200V32.700z" fill="${on ? '#fff3b0' : 'var(--card)'}"/><text x="32" y="${n > 99 ? 45 : 46}" text-anchor="middle" font-size="${n > 99 ? 14 : 18}" font-weight="700" fill="${on ? '#5c3300' : 'var(--sub)'}">${n}</text></svg>`; }
 const emblem = z => z.t === 'm' ? medal(z.m.c, z.m.at[z.i]) : cup(z.t === 'p' ? 'silver' : 'gold', z.t === 'b' ? '★' : z.i + 1, z.b.c, true);
 /* A picture not found yet shows only its ink, like a page waiting to be coloured. */
-function ghost(c, n) { const k = paint(n), x = c.getContext('2d'), u = c.width / wide(); ART.box(x, 0, 0, c.width, u * tall(), c.width * .0735, V.board); CELLS.forEach((v, i) => { if (k[i] === BLACK || k[i] === KEYS.indexOf('navy')) ART.hex(x, c.width / 2 + (v.x - MX) * u, u * (tall() / 2 + (v.y - MY) * .866), u * .6, V.slot); }); }
-function slotFor(n, i, tag = 'span') { const e = document.createElement(tag), c = document.createElement('canvas'), got = sv.done.includes(n); c.width = 200; c.height = 181; e.className = 'slot' + (got ? ' s' + (sv.stars[n] || 1) : ''); e.style.setProperty('--i', i); e.append(c); if (got) mini(c, paint(n)); else { ghost(c, n); e.insertAdjacentHTML('beforeend', `<span class="q">${n}</span>`); } return e; }
+function ghost(c, n) { mini(c, paint(n), 0, v => v === BLACK || v === KEYS.indexOf('navy') ? V.slot : ''); }
+function slotFor(n, i, tag = 'span') { const e = document.createElement(tag), c = document.createElement('canvas'), got = sv.done.includes(n); c.width = 200; c.height = 174; e.className = 'slot' + (got ? ' s' + (sv.stars[n] || 1) : ''); e.style.setProperty('--i', i); e.append(c); if (got) mini(c, paint(n)); else { ghost(c, n); e.insertAdjacentHTML('beforeend', `<span class="q">${n}</span>`); } return e; }
 const back4 = () => grid(sizeOf(L.n, L.base));
 let paying = 0, queue = [], goOn = false, opened = '', shown4 = 0;
 /* Pays every key at once, so closing the game in the middle of the fun loses nothing. */
@@ -555,7 +615,7 @@ function pageOf(n, better, zs) {
   const land = () => { if (over !== mine) return; document.getElementById('flyer')?.remove(); was.style.visibility = ''; at.classList.add('s' + (sv.stars[n] || 1), 'in'); tone(880, .07); setTimeout(() => tone(1318, .08), 80); e.children[0].innerHTML = `<span>${w.b.name}</span><span>${p.got.length} of ${p.of.length}</span>` + cup(p.full ? p.gold ? 'gold' : 'silver' : 'none', w.i + 1, w.b.c, p.full); bump(e.children[0].children[1]); e.children[2].textContent = hint(); if (p.full) setTimeout(() => { if (over === mine) e.classList.add('full'); }, 450); setTimeout(() => { if (over === mine) pop(); }, p.full ? 1700 : 1100); };
   setTimeout(() => {
     if (over !== mine || !$('win').open) return; if (root.dataset.turn) return land();
-    const c = document.createElement('canvas'), a = $('winpic').getBoundingClientRect(), z = was.getBoundingClientRect(); c.id = 'flyer'; c.width = 360; c.height = 326; mini(c, paint(n)); back4(); c.style.width = a.width + 'px'; $('win').append(c);
+    const c = document.createElement('canvas'), a = $('winpic').getBoundingClientRect(), z = was.getBoundingClientRect(); c.id = 'flyer'; c.width = 360; c.height = 312; mini(c, paint(n)); back4(); c.style.width = a.width + 'px'; $('win').append(c);
     const q = z.width / a.width, up = Math.min(a.top, z.top) - 30, fly = c.animate([{ transform: `translate(${a.left}px,${a.top}px) scale(1)`, easing: 'ease-out' }, { transform: `translate(${a.left + a.width * .1}px,${up}px) scale(.8) rotate(4deg)`, offset: .35, easing: 'ease-in' }, { transform: `translate(${z.left}px,${z.top}px) scale(${q})` }], { duration: 720, fill: 'forwards' }); tone(520, .08); fly.onfinish = land; fly.oncancel = land;
   }, 1900);
 }
@@ -605,7 +665,7 @@ function menu() {
 }
 function look() {
   document.documentElement.dataset.look = sv.look; const css = getComputedStyle(document.documentElement); for (const k of ['bg', 'tray', 'card', 'ink', 'slot', 'board', 'boardlip', 'frame', 'framelit', 'frameline', 'trayveil', 'pick', 'tie', 'edge']) V[k] = css.getPropertyValue('--' + k).trim();
-  document.querySelector('meta[name=theme-color]').content = V.bg; ART.dye(COL, ['white', 'cyan', 'gold', 'peach', 'lemon', 'lime', 'mint', 'sky', 'lilac', 'pink', 'silver'], V.tray); if (G.u) wings.forEach(sprite); dirty = true;
+  document.querySelector('meta[name=theme-color]').content = V.bg; ART.dye(COL, ['white', 'cyan', 'gold', 'peach', 'lemon', 'lime', 'mint', 'sky', 'lilac', 'pink', 'silver'], V.tray); swarm = {}; dirty = true;
 }
 
 $('undo').onclick = undo; $('again').onclick = $('lagain').onclick = () => start(L.n);
@@ -624,7 +684,7 @@ $('jump').onsubmit = e => {
 $('mix').onclick = () => { if (sv.book) sv.book = ''; else sv.mix = !sv.mix; save(); menu(); };
 $('menu').onclick = menu; $('shut').onclick = $('x').onclick = () => $('opts').close();
 $('snd').onclick = () => { sv.snd = !sv.snd; save(); menu(); }; $('endless').onclick = () => { sv.endless = !sv.endless; refresh(); save(); menu(); };
-for (const k in KIT) $('k-' + k).onclick = () => useItem(k); $('purse').onclick = () => { if (!over) shop(false); }; $('bshut').onclick = () => $('bag').close();
+for (const k in KIT) $('k-' + k).onclick = () => useItem(k); $('purse').onclick = () => { if (!over) shop(false); }; $('bshut').onclick = () => $('bag').close(); $('ox').onclick = () => $('one').close(); $('oall').onclick = () => { $('one').close(); shop(false); };
 const winnable = s => !!solve(s);
 $('hint').onclick = () => {
   if (over) return;
@@ -632,7 +692,7 @@ $('hint').onclick = () => {
   /* Not a guess: every way to play on has been looked through. */
   const dead = new Set(), way = solve(S, dead); sv.help = true; save();
   if (way) { glow = way[0]; return say('Tap the outlined hive'); }
-  if (dead.size < MOST && S.hooks.length < 6 && solve(roomy(S))) return say(have('hook') ? 'Use an extra hook. There is no way without one' : 'You need an extra hook here. The store has them');
+  if (dead.size < MOST && S.hooks.length < 6 && solve(roomy(S))) return say(have('hook') ? 'Use an extra hook. There is no way without one' : 'You need an extra hook here. Tap Hook to get one');
   if (dead.size >= MOST) return say('Too many ways to check. Undo a few moves and ask again');
   let back = 1; while (back < sv.moves.length && !winnable(replay(L, sv.moves.slice(0, -back)))) back++;
   say(`No way to win from here. Undo ${back} move${back > 1 ? 's' : ''}`);
